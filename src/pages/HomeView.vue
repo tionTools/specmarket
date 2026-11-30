@@ -2321,6 +2321,10 @@ const summary = computed(() => {
   return {
     today: {
       orders: ordersForToday.value.length,
+      totalOrders: ordersForToday.value.length + orders.value.filter(
+        (order) => !isCancelledOrReturned(order) && orderStatusTone(order) === 'blue' &&
+          !includeInTurnoverReport(order, displayOrderStatus(order.status)),
+      ).length,
       turnover: sum(ordersForToday.value, getNetOrderAmount),
       planned: sum(ordersForToday.value, getPlannedProfit),
     },
@@ -6088,7 +6092,9 @@ function orderDateTime(order: Order) {
           <p class="text-sm font-medium text-slate-600">Заказы</p>
           <div class="border-l border-slate-300 pl-2 text-left">
             <p class="text-[10px] uppercase text-slate-400">Сегодня</p>
-            <p class="text-xl font-semibold leading-none">{{ summary.today.orders }}</p>
+            <p class="text-xl font-semibold leading-none">
+              {{ summary.today.orders }}<span v-if="summary.today.totalOrders > summary.today.orders">|{{ summary.today.totalOrders }}</span>
+            </p>
           </div>
           <div class="border-l border-slate-300 pl-2 text-left">
             <p class="text-[10px] uppercase text-slate-400">{{ orderListPeriodLabel }}</p>
