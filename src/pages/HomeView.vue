@@ -4626,8 +4626,17 @@ function displayDeliveryStatus(status: string) {
   return (names[normalized] ?? status) || '—'
 }
 
+function hasPromOnlinePayment(order: Order) {
+  const method = normalizePaymentStatus(order.delivery.paymentMethod)
+  return (
+    order.platform === 'Пром' &&
+    !/^(?:pay_on_delivery|postpayment|cash_on_delivery|cod|наложенн|післяплат|накладен)/.test(method) &&
+    (order.delivery.isInstallmentPayment || isPromPaymentMethod(order.delivery.paymentMethod))
+  )
+}
+
 function promPaymentState(order: Order): 'paid' | 'unpaid' | 'error' | null {
-  if (order.platform !== 'Пром') return null
+  if (!hasPromOnlinePayment(order)) return null
   const status = normalizePaymentStatus(order.delivery.paymentStatus)
   if (isPaidPaymentStatus(status)) return 'paid'
   if (/^(?:payment_error|failed|declined)$/.test(status) || /(?:помил|ошиб)/i.test(status)) {
@@ -4656,13 +4665,7 @@ function promPaymentLabel(order: Order) {
   if (state === 'paid') return 'Оплачено'
   if (state === 'unpaid') return 'Не оплачено'
   if (state === 'error') return 'Помилка оплати'
-  if (
-    order.platform === 'Пром' &&
-    (order.delivery.isInstallmentPayment || isPromPaymentMethod(order.delivery.paymentMethod))
-  ) {
-    return 'Статус оплаты неизвестен'
-  }
-  return ''
+  return hasPromOnlinePayment(order) ? 'Статус оплаты неизвестен' : ''
 }
 
 function isPaidPaymentStatus(status: string) {
