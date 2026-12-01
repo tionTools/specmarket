@@ -6711,10 +6711,25 @@ function orderDateTime(order: Order) {
                   class="ml-2 mt-1 inline-flex items-center rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-700"
                   >{{ orderHeaderPaymentLabel(order) }}</span
                 ><span
-                  v-if="promPaymentLabel(order)"
+                  v-if="promPaymentState(order) === 'paid'"
+                  class="ml-2 mt-1 inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-700"
+                >
+                  <span
+                    v-if="order.delivery.isInstallmentPayment"
+                    class="grid size-4 shrink-0 grid-cols-2 gap-[1px] overflow-hidden rounded-[2px] bg-white p-[1px]"
+                    aria-hidden="true"
+                  ><span class="bg-violet-700"></span><span class="bg-lime-300"></span
+                    ><span class="bg-violet-700"></span><span class="bg-violet-700"></span></span>
+                  <span
+                    v-else
+                    class="grid size-4 place-items-center rounded-full bg-emerald-500 text-[10px] font-bold text-white"
+                    aria-hidden="true"
+                  >О</span>
+                  {{ order.delivery.isInstallmentPayment ? 'Оплачено частями' : 'Оплачено' }}
+                </span><span
+                  v-else-if="promPaymentLabel(order)"
                   class="ml-2 mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold"
                   :class="{
-                    'bg-blue-50 text-blue-700': promPaymentState(order) === 'paid',
                     'bg-rose-50 text-rose-700': promPaymentState(order) === 'unpaid' || promPaymentState(order) === 'error',
                     'bg-slate-100 text-slate-600': promPaymentState(order) === null,
                   }"
