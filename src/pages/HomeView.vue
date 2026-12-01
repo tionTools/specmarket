@@ -6558,7 +6558,7 @@ function orderDateTime(order: Order) {
             class="rounded-xl border px-3 py-2 text-sm font-semibold transition"
             :class="
               isShowingUnshipped
-                ? 'border-blue-500 bg-blue-50 text-blue-700'
+                ? 'border-rose-500 bg-rose-50 text-rose-700'
                 : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50'
             "
             type="button"
