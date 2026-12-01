@@ -6740,6 +6740,11 @@ function orderDateTime(order: Order) {
                     aria-hidden="true"
                   ><span class="bg-violet-700"></span><span class="bg-lime-300"></span
                     ><span class="bg-violet-700"></span><span class="bg-violet-700"></span></span>
+                  <span
+                    v-else-if="isPromPaymentMethod(order.delivery.paymentMethod) && promPaymentState(order) === 'unpaid'"
+                    class="grid size-4 shrink-0 place-items-center rounded-full bg-emerald-500 text-[10px] font-bold text-white"
+                    aria-hidden="true"
+                  >О</span>
                   {{ promPaymentLabel(order) }}</span
                 ><span
                   v-if="order.delivery.hasWebsiteCommission"
