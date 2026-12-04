@@ -2927,6 +2927,15 @@ function selectAllPromDeliveredOrders() {
   )
 }
 
+function togglePromDeliveredTtnSearch(ttn: string, checked: boolean) {
+  if (checked) {
+    isShowingUnshipped.value = false
+    searchQuery.value = ttn
+  } else if (searchQuery.value === ttn) {
+    searchQuery.value = ''
+  }
+}
+
 async function confirmPromDeliveredOrders() {
   if (
     !supabase ||
@@ -2969,6 +2978,15 @@ async function confirmPromDeliveredOrders() {
       return
     }
     selectedPromDeliveredOrderIds.value = new Set()
+    if (
+      selectedOrders.some(
+        (order) =>
+          data.changedOrderIds?.includes(String(order.remoteId)) &&
+          order.delivery.ttn === searchQuery.value,
+      )
+    ) {
+      searchQuery.value = ''
+    }
     await refreshOrdersAfterMarketplaceSync(data)
     showSyncMessage(
       `Prom: подтверждено выполненных заказов — ${data.completed ?? selectedOrders.length}.`,
@@ -5968,7 +5986,7 @@ function orderDateTime(order: Order) {
           </button>
         </div>
         <div class="mt-3 grid gap-2">
-          <label
+          <div
             v-for="order in promDeliveredConfirmationOrders"
             :key="`prom-complete:${order.id}`"
             class="flex items-center gap-3 rounded-xl border border-green-200 bg-white px-3 py-2 text-sm"
@@ -5977,10 +5995,12 @@ function orderDateTime(order: Order) {
               :checked="isPromDeliveredOrderSelected(order)"
               class="size-4 accent-green-700"
               type="checkbox"
+              :aria-label="`Выбрать заказ №${order.displayNumber ?? order.id} для подтверждения`"
               @change="togglePromDeliveredOrder(order, ($event.target as HTMLInputElement).checked)"
             />
             <span class="min-w-0 flex-1">
-              <strong>№{{ order.displayNumber ?? order.id }}</strong> · {{ order.customer }}
+              <strong>№{{ order.displayNumber ?? order.id }}</strong> ·
+              {{ order.delivery.recipient.trim() || 'Получатель не указан' }}
               <template v-if="order.delivery.ttn">
                 ·
                 <span class="inline-flex items-center gap-1 whitespace-nowrap">
@@ -6001,6 +6021,14 @@ function orderDateTime(order: Order) {
                       >Скопировано</span
                     >
                   </button>
+                  <input
+                    :checked="searchQuery === order.delivery.ttn"
+                    class="ml-16 size-4 shrink-0 cursor-pointer accent-violet-600"
+                    type="checkbox"
+                    title="Найти заказ по ТТН"
+                    :aria-label="`Найти заказ по ТТН ${order.delivery.ttn}`"
+                    @change="togglePromDeliveredTtnSearch(order.delivery.ttn, ($event.target as HTMLInputElement).checked)"
+                  />
                 </span>
               </template>
             </span>
@@ -6009,7 +6037,7 @@ function orderDateTime(order: Order) {
               :class="statusBadgeClass(order)"
               >{{ deliveryStatusForOrder(order) }}</span
             >
-          </label>
+          </div>
         </div>
         <div class="mt-3 flex flex-wrap justify-start gap-2">
           <button
