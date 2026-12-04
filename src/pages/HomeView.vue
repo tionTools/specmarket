@@ -6605,7 +6605,7 @@ function orderDateTime(order: Order) {
                 rel="noopener noreferrer"
                 aria-label="Все заказы Эпицентра"
                 title="Все заказы Эпицентра"
-                class="grid size-6 place-items-center rounded border border-slate-200 bg-white hover:bg-slate-100"
+                class="ml-7 grid size-6 place-items-center rounded border border-slate-200 bg-white hover:bg-slate-100"
               >
                 <span class="size-4 overflow-hidden" aria-hidden="true">
                   <img src="/platform-logos/epicentr-v166.png" alt="" class="h-4 max-w-none" />
