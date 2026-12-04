@@ -6607,7 +6607,7 @@ function orderDateTime(order: Order) {
                 title="Все заказы Эпицентра"
                 class="ml-7 grid size-6 place-items-center rounded border border-slate-200 bg-white hover:bg-slate-100"
               >
-                <span class="size-4 overflow-hidden" aria-hidden="true">
+                <span class="h-4 w-3.5 overflow-hidden" aria-hidden="true">
                   <img src="/platform-logos/epicentr-v166.png" alt="" class="h-4 max-w-none" />
                 </span>
               </a>
