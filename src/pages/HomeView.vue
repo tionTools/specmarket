@@ -2927,13 +2927,16 @@ function selectAllPromDeliveredOrders() {
   )
 }
 
-function togglePromDeliveredTtnSearch(ttn: string, checked: boolean) {
+function togglePromDeliveredTtnSearch(order: Order, checked: boolean) {
+  const { ttn } = order.delivery
   if (checked) {
     isShowingUnshipped.value = false
     searchQuery.value = ttn
-  } else if (searchQuery.value === ttn) {
-    searchQuery.value = ''
+    expandedOrderId.value = order.id
+    return
   }
+  if (searchQuery.value === ttn) searchQuery.value = ''
+  if (expandedOrderId.value === order.id) expandedOrderId.value = null
 }
 
 async function confirmPromDeliveredOrders() {
@@ -2978,14 +2981,10 @@ async function confirmPromDeliveredOrders() {
       return
     }
     selectedPromDeliveredOrderIds.value = new Set()
-    if (
-      selectedOrders.some(
-        (order) =>
-          data.changedOrderIds?.includes(String(order.remoteId)) &&
-          order.delivery.ttn === searchQuery.value,
-      )
-    ) {
-      searchQuery.value = ''
+    for (const order of selectedOrders) {
+      if (!data.changedOrderIds?.includes(String(order.remoteId))) continue
+      if (order.delivery.ttn === searchQuery.value) searchQuery.value = ''
+      if (expandedOrderId.value === order.id) expandedOrderId.value = null
     }
     await refreshOrdersAfterMarketplaceSync(data)
     showSyncMessage(
@@ -6027,7 +6026,7 @@ function orderDateTime(order: Order) {
                     type="checkbox"
                     title="Найти заказ по ТТН"
                     :aria-label="`Найти заказ по ТТН ${order.delivery.ttn}`"
-                    @change="togglePromDeliveredTtnSearch(order.delivery.ttn, ($event.target as HTMLInputElement).checked)"
+                    @change="togglePromDeliveredTtnSearch(order, ($event.target as HTMLInputElement).checked)"
                   />
                 </span>
               </template>
