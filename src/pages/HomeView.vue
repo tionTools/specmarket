@@ -6586,6 +6586,32 @@ function orderDateTime(order: Order) {
           <span>Номер заказа</span><span>Статус<br />Площадка</span>
           <div class="flex min-w-0 items-center justify-between gap-2">
             <span>Товары</span>
+            <div class="flex shrink-0 items-center gap-1">
+              <a
+                href="https://my.prom.ua/cms/order?filterSetId=all_filter_set"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Все заказы Prom"
+                title="Все заказы Prom"
+                class="grid size-6 place-items-center rounded border border-slate-200 bg-white hover:bg-slate-100"
+              >
+                <span class="size-4 overflow-hidden" aria-hidden="true">
+                  <img src="/platform-logos/prom.png" alt="" class="h-5 max-w-none" />
+                </span>
+              </a>
+              <a
+                href="https://admin.epicentrm.com.ua/oms/orders"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Все заказы Эпицентра"
+                title="Все заказы Эпицентра"
+                class="grid size-6 place-items-center rounded border border-slate-200 bg-white hover:bg-slate-100"
+              >
+                <span class="size-4 overflow-hidden" aria-hidden="true">
+                  <img src="/platform-logos/epicentr-v166.png" alt="" class="h-4 max-w-none" />
+                </span>
+              </a>
+            </div>
             <button
               class="shrink-0 whitespace-nowrap rounded-lg border px-2 py-1 text-xs font-semibold normal-case tracking-normal transition disabled:opacity-50"
               :class="{
