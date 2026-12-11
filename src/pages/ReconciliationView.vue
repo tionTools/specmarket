@@ -100,10 +100,19 @@ function moveReconciliationFocus(event: KeyboardEvent) {
   next.focus()
 }
 
+const paymentDraftDebtUsd = computed(() =>
+  paymentDebtUsd.value.trim() ? parsedNumber(paymentDebtUsd.value) : 0,
+)
+const paymentDraftSupplierRate = computed(() => {
+  if (paymentDraftDebtUsd.value === 0) return 0
+  const rate = parsedNumber(paymentSupplierRate.value)
+  return rate !== null && rate > 0 ? rate : null
+})
+
 function suggestedPaymentDebtUah() {
   const amount = parsedNumber(paymentTransferredUah.value)
-  const supplierRate = parsedNumber(paymentSupplierRate.value)
-  const debtUsd = parsedNumber(paymentDebtUsd.value)
+  const supplierRate = paymentDraftSupplierRate.value
+  const debtUsd = paymentDraftDebtUsd.value
   if (amount === null || supplierRate === null || debtUsd === null) return null
   return amount - debtUsd * supplierRate
 }
@@ -220,8 +229,8 @@ const paymentDraftDifference = computed(
 )
 const paymentDraftHasDifference = computed(() => {
   const amount = parsedNumber(paymentTransferredUah.value)
-  const supplierRate = parsedNumber(paymentSupplierRate.value)
-  const debtUsd = parsedNumber(paymentDebtUsd.value)
+  const supplierRate = paymentDraftSupplierRate.value
+  const debtUsd = paymentDraftDebtUsd.value
   const debtUah = parsedNumber(paymentDebtUah.value)
   return (
     amount !== null &&
@@ -342,8 +351,8 @@ async function saveInitialBalance() {
 
 async function addPayment() {
   const amount = parsedNumber(paymentTransferredUah.value)
-  const supplierRate = parsedNumber(paymentSupplierRate.value)
-  const debtUsd = parsedNumber(paymentDebtUsd.value)
+  const supplierRate = paymentDraftSupplierRate.value
+  const debtUsd = paymentDraftDebtUsd.value
   const debtUah = parsedNumber(paymentDebtUah.value)
   if (
     !supabase ||
@@ -355,12 +364,12 @@ async function addPayment() {
     debtUsd === null ||
     debtUah === null ||
     amount <= 0 ||
-    supplierRate <= 0 ||
     debtUsd < 0 ||
     debtUah < 0 ||
     (debtUsd === 0 && debtUah === 0)
   ) {
-    error.value = 'Укажите дату, перечисленную сумму, курс поставщика и закрытую часть долга.'
+    error.value =
+      'Укажите дату, перечисленную сумму и закрытую часть долга. Для долга в USD укажите курс поставщика.'
     return
   }
   isSaving.value = true
