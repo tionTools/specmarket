@@ -43,6 +43,8 @@ const isLoading = ref(true)
 const isSaving = ref(false)
 const notice = ref('')
 const error = ref('')
+const reconciliationError = ref('')
+const paymentError = ref('')
 
 const initialDate = ref(localDateKey())
 const initialDebtUsd = ref('')
@@ -350,6 +352,7 @@ async function saveInitialBalance() {
 }
 
 async function addPayment() {
+  reconciliationError.value = ''
   const amount = parsedNumber(paymentTransferredUah.value)
   const supplierRate = paymentDraftSupplierRate.value
   const debtUsd = paymentDraftDebtUsd.value
@@ -368,12 +371,12 @@ async function addPayment() {
     debtUah < 0 ||
     (debtUsd === 0 && debtUah === 0)
   ) {
-    error.value =
+    paymentError.value =
       'Укажите дату, перечисленную сумму и закрытую часть долга. Для долга в USD укажите курс поставщика.'
     return
   }
   isSaving.value = true
-  error.value = ''
+  paymentError.value = ''
   const { error: saveError } = await supabase.from('crm_supplier_payments').insert({
     paid_at: paymentDate.value,
     amount_uah: amount,
@@ -384,7 +387,7 @@ async function addPayment() {
   })
   isSaving.value = false
   if (saveError) {
-    error.value = saveError.message
+    paymentError.value = saveError.message
     return
   }
   paymentTransferredUah.value = ''
@@ -446,9 +449,10 @@ async function deleteLatestReconciliation() {
 }
 
 async function saveReconciliation() {
+  paymentError.value = ''
   if (!supabase || isGuest.value || !initialCheckpoint.value) return
   if (!hasAccountingInput.value || discrepancy.value === null) {
-    error.value = 'Введите доллары 1С или гривну 1С перед фиксацией сверки.'
+    reconciliationError.value = 'Введите доллары 1С или гривну 1С перед фиксацией сверки.'
     return
   }
   const accountingUsdValue = accountingUsd.value.trim() ? parsedNumber(accountingUsd.value) : 0
@@ -466,11 +470,11 @@ async function saveReconciliation() {
     adjustmentUahValue === null ||
     usdRate.value <= 0
   ) {
-    error.value = 'Проверьте числовые значения и текущий курс CRM.'
+    reconciliationError.value = 'Проверьте числовые значения и текущий курс CRM.'
     return
   }
   isSaving.value = true
-  error.value = ''
+  reconciliationError.value = ''
   const { error: saveError } = await supabase.from('crm_reconciliations').insert({
     kind: 'reconciliation',
     usd_rate: usdRate.value,
@@ -493,7 +497,7 @@ async function saveReconciliation() {
   })
   isSaving.value = false
   if (saveError) {
-    error.value = saveError.message
+    reconciliationError.value = saveError.message
     return
   }
   accountingUsd.value = ''
@@ -757,6 +761,13 @@ onMounted(() => {
             </div>
           </section>
 
+          <p
+            v-if="reconciliationError || paymentError"
+            role="alert"
+            class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          >
+            {{ reconciliationError || paymentError }}
+          </p>
           <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-lg font-bold">Платежи поставщику</h2>
             <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
