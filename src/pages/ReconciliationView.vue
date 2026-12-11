@@ -464,8 +464,6 @@ async function saveReconciliation() {
     reserveUahValue === null ||
     adjustmentUsdValue === null ||
     adjustmentUahValue === null ||
-    accountingUsdValue < 0 ||
-    accountingUahValue < 0 ||
     usdRate.value <= 0
   ) {
     error.value = 'Проверьте числовые значения и текущий курс CRM.'
