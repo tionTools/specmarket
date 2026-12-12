@@ -533,12 +533,6 @@ onMounted(() => {
       </div>
 
       <p
-        v-if="notice"
-        class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-      >
-        {{ notice }}
-      </p>
-      <p
         v-if="error"
         class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
       >
@@ -761,6 +755,13 @@ onMounted(() => {
             </div>
           </section>
 
+          <p
+            v-if="notice && !reconciliationError && !paymentError"
+            role="status"
+            class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          >
+            {{ notice }}
+          </p>
           <p
             v-if="reconciliationError || paymentError"
             role="alert"
