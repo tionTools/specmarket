@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
@@ -713,8 +714,17 @@ private fun OrdersScreen(
         listState.scrollToItem(index, restoreAnchorOffset)
         onAnchorRestored()
     }
+    val scrollScope = rememberCoroutineScope()
+    val showScrollToTop by remember(listState) { derivedStateOf { listState.canScrollBackward } }
 
     Scaffold(
+        floatingActionButton = {
+            if (filter == OrderListFilter.ALL && visibleOrders.isNotEmpty() && showScrollToTop) {
+                SmallFloatingActionButton(onClick = { scrollScope.launch { listState.scrollToItem(0) } }) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "В начало списка")
+                }
+            }
+        },
         topBar = {
             TopAppBar(
                 title = {
