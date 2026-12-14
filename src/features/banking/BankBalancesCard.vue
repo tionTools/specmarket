@@ -118,10 +118,15 @@ onMounted(() => {
       class="w-full rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800"
       role="alert"
     >
-      NovaPay не обновляется. Последнее успешное обновление: {{ updatedAt(caches.novapay.updatedAt) }}.
+      NovaPay не обновляется. Последнее успешное обновление:
+      {{ updatedAt(caches.novapay.updatedAt) }}.
       <RouterLink class="underline" to="/banking/novapay">Открыть журнал</RouterLink>
     </div>
-    <p v-if="journalUnavailable" class="w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="alert">
+    <p
+      v-if="journalUnavailable"
+      class="w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+      role="alert"
+    >
       Не удалось проверить журнал NovaPay. Открой выписку для диагностики.
     </p>
     <section
@@ -146,35 +151,41 @@ onMounted(() => {
       </RouterLink>
     </section>
 
-    <section class="min-w-[170px] rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
-      <p class="font-semibold text-slate-700">Всего</p>
-      <p class="mt-2 whitespace-nowrap text-lg font-bold tabular-nums text-slate-950">
-        {{ totalBalance === null ? '—' : formatMoney(totalBalance) }}
-      </p>
-    </section>
-
-    <section class="min-w-[230px] rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
-      <div class="flex items-center justify-between gap-4">
+    <section
+      class="w-64 max-w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p class="font-semibold text-slate-700">Всего на счетах</p>
+        <p class="whitespace-nowrap text-lg font-bold tabular-nums text-slate-950">
+          {{ totalBalance === null ? '—' : formatMoney(totalBalance) }}
+        </p>
+      </div>
+      <div
+        class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-slate-100 pt-3"
+      >
         <p class="font-semibold text-slate-700">Долг поставщику</p>
         <p class="whitespace-nowrap font-semibold tabular-nums text-slate-950">
           {{ supplierDebt === null ? '—' : formatMoney(supplierDebt) }}
         </p>
       </div>
-      <div class="mt-3 flex items-center justify-between gap-4 border-t border-slate-100 pt-3">
-        <p class="font-semibold text-slate-700">Моя прибыль</p>
-        <p
-          class="whitespace-nowrap text-lg font-bold tabular-nums"
-          :class="
-            profitAfterSupplierDebt === null
-              ? 'text-slate-400'
-              : profitAfterSupplierDebt >= 0
-                ? 'text-emerald-700'
-                : 'text-rose-600'
-          "
-        >
-          {{ profitAfterSupplierDebt === null ? '—' : signedMoney(profitAfterSupplierDebt) }}
-        </p>
-      </div>
+    </section>
+
+    <section
+      class="min-w-36 max-w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm"
+    >
+      <p class="font-semibold text-slate-700">Моя прибыль</p>
+      <p
+        class="mt-2 whitespace-nowrap text-lg font-bold tabular-nums"
+        :class="
+          profitAfterSupplierDebt === null
+            ? 'text-slate-400'
+            : profitAfterSupplierDebt >= 0
+              ? 'text-emerald-700'
+              : 'text-rose-600'
+        "
+      >
+        {{ profitAfterSupplierDebt === null ? '—' : signedMoney(profitAfterSupplierDebt) }}
+      </p>
     </section>
   </div>
 </template>
