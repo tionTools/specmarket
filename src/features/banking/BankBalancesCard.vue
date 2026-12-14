@@ -152,9 +152,9 @@ onMounted(() => {
     </section>
 
     <section
-      class="w-64 max-w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm"
+      class="w-max max-w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm"
     >
-      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div class="flex items-center justify-between gap-4">
         <p class="font-semibold text-slate-700">Всего на счетах</p>
         <p class="whitespace-nowrap text-lg font-bold tabular-nums text-slate-950">
           {{ totalBalance === null ? '—' : formatMoney(totalBalance) }}
