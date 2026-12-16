@@ -110,6 +110,7 @@ import { currencyRateForDate, type CurrencyRateRow } from '@/features/prices/cur
 import { savePriceLinkNavigationIntent } from '@/features/prices/priceLinkNavigation'
 import PrintRegistry from '@/features/orders/PrintRegistry.vue'
 import BankBalancesCard from '@/features/banking/BankBalancesCard.vue'
+import DirectPaymentReminder from '@/features/banking/DirectPaymentReminder.vue'
 import { useBankingMonitor } from '@/features/banking/useBankingMonitor'
 import type { BankPaymentEvent } from '@/features/banking/types'
 import {
@@ -5801,6 +5802,11 @@ function orderDateTime(order: Order) {
       <ArrowUp class="size-5" aria-hidden="true" />
     </button>
     <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <DirectPaymentReminder
+        :enabled="Boolean(user) && !isGuest"
+        :orders="orders"
+        @applied="refreshRemoteOrders([$event])"
+      />
       <header class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div class="shrink-0">
           <p class="text-xs font-bold tracking-[0.2em] text-slate-950">SPECMARKET CRM</p>
