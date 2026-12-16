@@ -15,9 +15,16 @@ const error = ref('')
 const busy = ref(false)
 const { copy, copied, text: copiedNumber } = useClipboard()
 let request = 0
+const kyivHour = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Kyiv',
+  hour: '2-digit',
+  hourCycle: 'h23',
+})
 
 async function load() {
   if (!supabase || !props.enabled) return
+  const hour = Number(kyivHour.format(new Date()))
+  if (hour < 8 || hour >= 23) return
   const current = ++request
   const { data, error: failure } = await supabase.rpc('crm_direct_monobank_receipts')
   if (current !== request) return
