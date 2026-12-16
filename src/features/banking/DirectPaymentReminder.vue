@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useIntervalFn } from '@vueuse/core'
+import { useClipboard, useIntervalFn } from '@vueuse/core'
 import type { Order } from '@/features/orders/types'
 import { supabase } from '@/lib/supabase'
 
 const props = defineProps<{ orders: Order[]; enabled: boolean }>()
-const emit = defineEmits<{ applied: [id: string] }>()
+const emit = defineEmits<{ applied: [id: string]; openOrder: [id: string] }>()
 type Receipt = { id: string; amount: number; description: string; comment: string }
 const receipts = ref<Receipt[]>([])
 const selected = ref<Receipt>()
+const selectedOrderId = ref<string>()
 const query = ref('')
 const error = ref('')
 const busy = ref(false)
+const { copy, copied, text: copiedNumber } = useClipboard()
 let request = 0
 
 async function load() {
@@ -38,7 +40,7 @@ watch(
   },
   { immediate: true },
 )
-useIntervalFn(load, 60_000)
+useIntervalFn(load, 60 * 60_000)
 
 const cents = (amount: number) => Math.round(amount * 100)
 watch(
@@ -71,9 +73,8 @@ const candidates = computed(() => {
     .flatMap((order) => {
       if (!order.remoteId || /скасовано|отмен|cancel|returned|возврат/i.test(order.status))
         return []
-      const label = [order.displayNumber ?? order.orderNumber ?? order.id, order.customer].join(
-        ' · ',
-      )
+      const number = String(order.displayNumber ?? order.orderNumber ?? order.id)
+      const label = [number, order.customer].join(' · ')
       if (search && !label.toLowerCase().includes(search)) return []
       const paid = cents(order.paymentAmount ?? 0)
       const amount = cents(receipt.amount)
@@ -87,7 +88,7 @@ const candidates = computed(() => {
       const alreadyPaid = paid === amount
       if (total <= 0 || (!alreadyPaid && total - paid < amount)) return []
       const exact = alreadyPaid || total - paid === amount
-      return search || exact ? [{ id: order.remoteId, label, alreadyPaid, exact }] : []
+      return search || exact ? [{ id: order.remoteId, label, number, alreadyPaid, exact }] : []
     })
     .sort((a, b) => Number(b.exact) - Number(a.exact))
     .slice(0, 20)
@@ -95,8 +96,15 @@ const candidates = computed(() => {
 
 function choose(receipt: Receipt) {
   selected.value = receipt
+  selectedOrderId.value = undefined
   query.value = ''
   error.value = ''
+}
+
+function selectOrder(id: string, event: Event) {
+  if (!(event.target instanceof HTMLInputElement)) return
+  selectedOrderId.value = event.target.checked ? id : undefined
+  if (event.target.checked) emit('openOrder', id)
 }
 
 async function apply(id: string, linkOnly = false) {
@@ -156,17 +164,42 @@ async function apply(id: string, linkOnly = false) {
         <p v-if="!candidates.length" class="text-slate-600">
           Введите номер заказа или имя покупателя.
         </p>
-        <button
+        <div
           v-for="order in candidates"
           :key="order.id"
-          class="block w-full rounded border px-2 py-1 text-left"
-          type="button"
-          :disabled="busy"
-          @click="apply(order.id)"
+          class="flex flex-wrap items-center gap-2 rounded border border-emerald-200 px-2 py-1"
         >
-          {{ order.alreadyPaid ? 'Связать с внесённой оплатой' : 'Провести оплату' }} ·
-          {{ order.label }}
-        </button>
+          <div class="flex grow items-center gap-2">
+            <input
+              type="checkbox"
+              class="accent-emerald-600"
+              :checked="selectedOrderId === order.id"
+              :aria-label="`Выбрать заказ №${order.number}`"
+              :disabled="busy"
+              @change="selectOrder(order.id, $event)"
+            />
+            <span class="select-text">{{ order.label }}</span>
+          </div>
+          <button class="text-blue-700 underline" type="button" @click="copy(order.number)">
+            {{ copied && copiedNumber === order.number ? 'Скопировано' : 'Копировать номер' }}
+          </button>
+          <button
+            class="text-blue-700 underline"
+            type="button"
+            @click="emit('openOrder', order.id)"
+          >
+            Открыть заказ
+          </button>
+          <button
+            v-if="selectedOrderId === order.id"
+            class="rounded bg-emerald-700 px-2 py-1 text-white disabled:opacity-60"
+            type="button"
+            :disabled="busy"
+            @click="apply(order.id)"
+          >
+            {{ order.alreadyPaid ? 'Связать с внесённой оплатой' : 'Подтвердить оплату' }}
+          </button>
+        </div>
       </div>
     </div>
   </details>
