@@ -5305,6 +5305,12 @@ async function navigateToLabelOrder(remoteId: string) {
   labelReminderToasts.value = labelReminderToasts.value.filter(
     (toast) => toast.remoteId !== remoteId,
   )
+  await navigateToReminderOrder(remoteId)
+}
+
+async function navigateToReminderOrder(remoteId: string) {
+  const order = orders.value.find((item) => item.remoteId === remoteId)
+  if (!order) return
   platformFilter.value = 'all'
   isShowingNotInExcel.value = false
   isShowingUnpaidOnly.value = false
@@ -5312,6 +5318,7 @@ async function navigateToLabelOrder(remoteId: string) {
   isShowingReturns.value = false
   isShowingUnshipped.value = false
   searchQuery.value = String(order.displayNumber ?? order.id)
+  debouncedSearchQuery.value = searchQuery.value
   orderListPeriod.value = 'custom'
   orderListFrom.value = order.date
   orderListTo.value = order.date
@@ -5803,6 +5810,7 @@ function orderDateTime(order: Order) {
     </button>
     <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <DirectPaymentReminder
+        @open-order="navigateToReminderOrder"
         :enabled="Boolean(user) && !isGuest"
         :orders="orders"
         @applied="refreshRemoteOrders([$event])"
