@@ -242,6 +242,9 @@ function isRecentReceipt(receipt: BankReceipt) {
 }
 
 function appliedRegistryIdentifier(receipt: BankReceipt) {
+  if (bank.value === 'monobank' && registryImportIdentifiers.value.some(
+    (entry) => entry.source === 'direct_order_payment' && entry.identifier === `DIRECT_PAYMENT:${receipt.id}`,
+  )) return { label: 'Прямая оплата проведена на заказ' }
   const identifier = matchedRegistryImportIdentifier(
     `${receipt.description}\n${receipt.comment}`,
     registryImportIdentifiers.value,
