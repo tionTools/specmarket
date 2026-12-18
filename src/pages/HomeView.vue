@@ -1831,8 +1831,8 @@ function searchableOrder(order: Order) {
         JSON.stringify(order),
         displayPaymentMethod(order.delivery.paymentMethod),
         orderHeaderPaymentLabel(order),
-        promPaymentState(order) === 'paid' ? 'Оплачено' : '',
-        promPaymentState(order) === 'error' ? 'Ошибка оплаты' : '',
+        orderPaymentState(order) === 'paid' ? 'Оплачено' : '',
+        orderPaymentState(order) === 'error' ? 'Ошибка оплаты' : '',
       ].join(' ').toLowerCase(),
       ttns: deliveryTtns(order.delivery).map((ttn) => ttn.replace(/\D/g, '')),
     }))
@@ -4653,19 +4653,28 @@ function hasPromOnlinePayment(order: Order) {
   )
 }
 
-function promPaymentState(order: Order): 'paid' | 'unpaid' | 'error' | null {
-  if (!hasPromOnlinePayment(order)) return null
+function hasOnlinePaymentStatus(order: Order) {
+  const method = normalizePaymentStatus(order.delivery.paymentMethod)
+  return (
+    hasPromOnlinePayment(order) ||
+    (order.platform === 'Эпицентр' &&
+      /^(?:monobank|оплата_через_monobank|оплата_через_монобанк)$/.test(method))
+  )
+}
+
+function orderPaymentState(order: Order): 'paid' | 'unpaid' | 'error' | null {
+  if (!hasOnlinePaymentStatus(order)) return null
   const status = normalizePaymentStatus(order.delivery.paymentStatus)
   if (isPaidPaymentStatus(status)) return 'paid'
   if (/^(?:payment_error|failed|declined)$/.test(status) || /(?:помил|ошиб)/i.test(status)) {
     return 'error'
   }
   if (
-    /^(?:unpaid|not_paid|pending|waiting_for_payment|wait_for_payment)$/.test(status) ||
+    /^(?:unpaid|not_paid|pending|payment_waiting|waiting_for_payment|wait_for_payment)$/.test(status) ||
     /(?:не[_ ]оплач|очіку|ожида)/i.test(status)
   )
     return 'unpaid'
-  if (isPromPaymentMethod(order.delivery.paymentMethod) && isPaid(order)) return 'paid'
+  if (!status && isPaid(order)) return 'paid'
   return null
 }
 
@@ -4678,12 +4687,12 @@ function normalizePaymentStatus(status?: string) {
   )
 }
 
-function promPaymentLabel(order: Order) {
-  const state = promPaymentState(order)
+function orderPaymentLabel(order: Order) {
+  const state = orderPaymentState(order)
   if (state === 'paid') return 'Оплачено'
   if (state === 'unpaid') return 'Не оплачено'
   if (state === 'error') return 'Помилка оплати'
-  return hasPromOnlinePayment(order) ? 'Статус оплаты неизвестен' : ''
+  return hasOnlinePaymentStatus(order) ? 'Статус оплаты неизвестен' : ''
 }
 
 function isPaidPaymentStatus(status: string) {
@@ -4943,6 +4952,9 @@ function isPromPaymentMethod(method?: string) {
 
 function isDeliveryPaymentPaid(order: Order) {
   const status = normalizePaymentStatus(order.delivery.paymentStatus)
+  if (order.platform === 'Эпицентр' && hasOnlinePaymentStatus(order)) {
+    return status ? isPaidPaymentStatus(status) : isPaid(order)
+  }
   if (
     /^(?:unpaid|not_paid|payment_error|failed|declined|pending|waiting_for_payment|wait_for_payment)$/.test(
       status,
@@ -6781,7 +6793,7 @@ function orderDateTime(order: Order) {
                   class="ml-2 mt-1 inline-flex items-center rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-700"
                   >{{ orderHeaderPaymentLabel(order) }}</span
                 ><span
-                  v-if="promPaymentState(order) === 'paid'"
+                  v-if="orderPaymentState(order) === 'paid'"
                   class="ml-2 mt-1 inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-700"
                 >
                   <span
@@ -6797,25 +6809,25 @@ function orderDateTime(order: Order) {
                   >О</span>
                   {{ order.delivery.isInstallmentPayment ? 'Оплачено частями' : 'Оплачено' }}
                 </span><span
-                  v-else-if="promPaymentLabel(order)"
+                  v-else-if="orderPaymentLabel(order)"
                   class="ml-2 mt-1 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
                   :class="{
-                    'bg-rose-50 text-rose-700': promPaymentState(order) === 'unpaid' || promPaymentState(order) === 'error',
-                    'bg-slate-100 text-slate-600': promPaymentState(order) === null,
+                    'bg-rose-50 text-rose-700': orderPaymentState(order) === 'unpaid' || orderPaymentState(order) === 'error',
+                    'bg-slate-100 text-slate-600': orderPaymentState(order) === null,
                   }"
                   >
                   <span
-                    v-if="order.delivery.isInstallmentPayment && promPaymentState(order) === 'unpaid'"
+                    v-if="order.delivery.isInstallmentPayment && orderPaymentState(order) === 'unpaid'"
                     class="grid size-4 shrink-0 grid-cols-2 gap-[1px] overflow-hidden rounded-[2px] bg-white p-[1px]"
                     aria-hidden="true"
                   ><span class="bg-violet-700"></span><span class="bg-lime-300"></span
                     ><span class="bg-violet-700"></span><span class="bg-violet-700"></span></span>
                   <span
-                    v-else-if="isPromPaymentMethod(order.delivery.paymentMethod) && promPaymentState(order) === 'unpaid'"
+                    v-else-if="isPromPaymentMethod(order.delivery.paymentMethod) && orderPaymentState(order) === 'unpaid'"
                     class="grid size-4 shrink-0 place-items-center rounded-full bg-emerald-500 text-[10px] font-bold text-white"
                     aria-hidden="true"
                   >О</span>
-                  {{ promPaymentLabel(order) }}</span
+                  {{ orderPaymentLabel(order) }}</span
                 ><span
                   v-if="order.delivery.hasWebsiteCommission"
                   class="ml-2 mt-1 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-slate-900"
@@ -7932,9 +7944,9 @@ function orderDateTime(order: Order) {
                       class="min-w-0 justify-self-end break-words text-right font-semibold"
                       :class="{
                         'text-emerald-600': isDeliveryPaymentPaid(order),
-                        'text-rose-600': promPaymentState(order) === 'error',
+                        'text-rose-600': orderPaymentState(order) === 'error',
                         'text-slate-950':
-                          !isDeliveryPaymentPaid(order) && promPaymentState(order) !== 'error',
+                          !isDeliveryPaymentPaid(order) && orderPaymentState(order) !== 'error',
                         'rounded-lg border border-slate-200 bg-white px-3 py-1 shadow-sm':
                           isPromPaymentMethod(order.delivery.paymentMethod) ||
                           isDeliveryPaymentPaid(order),
@@ -7943,8 +7955,8 @@ function orderDateTime(order: Order) {
                       {{ displayPaymentMethod(order.delivery.paymentMethod) }}
                     </dd>
                   </div>
-                  <p v-if="promPaymentLabel(order)" class="mt-1 text-right text-sm font-semibold">
-                    {{ promPaymentLabel(order) }}
+                  <p v-if="orderPaymentLabel(order)" class="mt-1 text-right text-sm font-semibold">
+                    {{ orderPaymentLabel(order) }}
                   </p>
                   <div class="my-3 border-t border-slate-200"></div>
                   <div class="grid grid-cols-2 gap-4">
