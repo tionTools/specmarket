@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useNow } from '@vueuse/core'
 import { useRouter } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
+import { ArrowLeft, ChevronDown } from '@lucide/vue'
 
 import ReconciliationHistoryTable from '@/features/reconciliation/ReconciliationHistoryTable.vue'
 import {
@@ -31,6 +31,7 @@ type SupplierPayment = {
 const router = useRouter()
 const reconciliations = ref<Reconciliation[]>([])
 const payments = ref<SupplierPayment[]>([])
+const isSupplierPaymentsExpanded = ref(false)
 const currencyRates = ref<CurrencyRateRow[]>([])
 const today = useNow({ interval: 60_000 })
 const usdRate = computed(() =>
@@ -770,104 +771,120 @@ onMounted(() => {
             {{ reconciliationError || paymentError }}
           </p>
           <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 class="text-lg font-bold">Платежи поставщику</h2>
-            <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <input
-                v-model="paymentDate"
-                :disabled="isGuest || isSaving"
-                class="rounded-lg border border-slate-300 px-3 py-2"
-                type="date"
-                aria-label="Дата платежа"
-              />
-              <input
-                v-model="paymentTransferredUah"
-                :disabled="isGuest || isSaving"
-                class="rounded-lg border border-slate-300 px-3 py-2"
-                inputmode="decimal"
-                placeholder="Перечислено, грн"
-                @keydown.enter.prevent="
-                  paymentTransferredUah = committedNumericValue(paymentTransferredUah)
-                "
-              />
-              <input
-                v-model="paymentSupplierRate"
-                :disabled="isGuest || isSaving"
-                class="rounded-lg border border-slate-300 px-3 py-2"
-                inputmode="decimal"
-                placeholder="Курс поставщика"
-                @keydown.enter.prevent="
-                  paymentSupplierRate = committedNumericValue(paymentSupplierRate)
-                "
-              />
-              <input
-                v-model="paymentDebtUsd"
-                :disabled="isGuest || isSaving"
-                class="rounded-lg border border-slate-300 px-3 py-2"
-                inputmode="decimal"
-                placeholder="Закрыто USD"
-                @keydown.enter.prevent="paymentDebtUsd = committedNumericValue(paymentDebtUsd)"
-              />
-              <input
-                v-model="paymentDebtUah"
-                :disabled="isGuest || isSaving"
-                class="rounded-lg border border-slate-300 px-3 py-2"
-                inputmode="decimal"
-                placeholder="Закрыто грн (авто, можно изменить)"
-                @keydown.enter.prevent="paymentDebtUah = committedNumericValue(paymentDebtUah)"
-              />
-              <input
-                v-model="paymentNote"
-                :disabled="isGuest || isSaving"
-                class="rounded-lg border border-slate-300 px-3 py-2"
-                placeholder="Номер счёта или комментарий"
-              />
-            </div>
-            <div
-              class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600"
-            >
-              <span
-                >Расчётный эквивалент: {{ money(paymentDraftEquivalent) }} грн · разница:
-                {{ money(paymentDraftDifference) }} грн</span
-              >
-              <p v-if="paymentDraftHasDifference" class="w-full font-semibold text-amber-700">
-                Внимание: распределение отличается от перечисленной суммы на
-                {{ money(Math.abs(paymentDraftDifference)) }} грн. Сохранение разрешено.
-              </p>
+            <h2>
               <button
-                :disabled="isGuest || isSaving"
-                class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 font-semibold text-emerald-800 disabled:opacity-50"
-                @click="addPayment"
+                class="flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-slate-950"
+                type="button"
+                :aria-expanded="isSupplierPaymentsExpanded"
+                @click="isSupplierPaymentsExpanded = !isSupplierPaymentsExpanded"
               >
-                Добавить
+                <span>Платежи поставщику</span>
+                <ChevronDown
+                  class="size-4 transition-transform"
+                  :class="{ 'rotate-180': isSupplierPaymentsExpanded }"
+                  aria-hidden="true"
+                />
               </button>
-            </div>
-            <div v-if="payments.length" class="mt-4 divide-y divide-slate-200 text-sm">
+            </h2>
+            <div v-if="isSupplierPaymentsExpanded">
+              <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <input
+                  v-model="paymentDate"
+                  :disabled="isGuest || isSaving"
+                  class="rounded-lg border border-slate-300 px-3 py-2"
+                  type="date"
+                  aria-label="Дата платежа"
+                />
+                <input
+                  v-model="paymentTransferredUah"
+                  :disabled="isGuest || isSaving"
+                  class="rounded-lg border border-slate-300 px-3 py-2"
+                  inputmode="decimal"
+                  placeholder="Перечислено, грн"
+                  @keydown.enter.prevent="
+                    paymentTransferredUah = committedNumericValue(paymentTransferredUah)
+                  "
+                />
+                <input
+                  v-model="paymentSupplierRate"
+                  :disabled="isGuest || isSaving"
+                  class="rounded-lg border border-slate-300 px-3 py-2"
+                  inputmode="decimal"
+                  placeholder="Курс поставщика"
+                  @keydown.enter.prevent="
+                    paymentSupplierRate = committedNumericValue(paymentSupplierRate)
+                  "
+                />
+                <input
+                  v-model="paymentDebtUsd"
+                  :disabled="isGuest || isSaving"
+                  class="rounded-lg border border-slate-300 px-3 py-2"
+                  inputmode="decimal"
+                  placeholder="Закрыто USD"
+                  @keydown.enter.prevent="paymentDebtUsd = committedNumericValue(paymentDebtUsd)"
+                />
+                <input
+                  v-model="paymentDebtUah"
+                  :disabled="isGuest || isSaving"
+                  class="rounded-lg border border-slate-300 px-3 py-2"
+                  inputmode="decimal"
+                  placeholder="Закрыто грн (авто, можно изменить)"
+                  @keydown.enter.prevent="paymentDebtUah = committedNumericValue(paymentDebtUah)"
+                />
+                <input
+                  v-model="paymentNote"
+                  :disabled="isGuest || isSaving"
+                  class="rounded-lg border border-slate-300 px-3 py-2"
+                  placeholder="Номер счёта или комментарий"
+                />
+              </div>
               <div
-                v-for="payment in payments"
-                :key="payment.id"
-                class="flex flex-wrap items-center justify-between gap-3 py-3"
+                class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600"
               >
-                <span>{{ payment.paid_at }}</span
-                ><strong>Перечислено: {{ money(Number(payment.amount_uah)) }} грн</strong
-                ><span class="text-slate-600">Курс: {{ money(Number(payment.supplier_rate)) }}</span
-                ><span class="text-slate-600"
-                  >Закрыто: ${{ money(Number(payment.debt_usd)) }} +
-                  {{ money(Number(payment.debt_uah)) }} грн</span
-                ><span class="text-slate-600"
-                  >Экв.: {{ money(paymentEquivalent(payment)) }} грн · Δ
-                  {{ money(Number(payment.amount_uah) - paymentEquivalent(payment)) }} грн</span
-                ><span class="min-w-0 flex-1 text-slate-500">{{ payment.note || '—' }}</span>
-                <button
-                  v-if="!isGuest"
-                  :disabled="isSaving"
-                  class="rounded-lg px-2 py-1 text-rose-700 hover:bg-rose-50"
-                  @click="deletePayment(payment)"
+                <span
+                  >Расчётный эквивалент: {{ money(paymentDraftEquivalent) }} грн · разница:
+                  {{ money(paymentDraftDifference) }} грн</span
                 >
-                  Удалить
+                <p v-if="paymentDraftHasDifference" class="w-full font-semibold text-amber-700">
+                  Внимание: распределение отличается от перечисленной суммы на
+                  {{ money(Math.abs(paymentDraftDifference)) }} грн. Сохранение разрешено.
+                </p>
+                <button
+                  :disabled="isGuest || isSaving"
+                  class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 font-semibold text-emerald-800 disabled:opacity-50"
+                  @click="addPayment"
+                >
+                  Добавить
                 </button>
               </div>
+              <div v-if="payments.length" class="mt-4 divide-y divide-slate-200 text-sm">
+                <div
+                  v-for="payment in payments"
+                  :key="payment.id"
+                  class="flex flex-wrap items-center justify-between gap-3 py-3"
+                >
+                  <span>{{ payment.paid_at }}</span
+                  ><strong>Перечислено: {{ money(Number(payment.amount_uah)) }} грн</strong
+                  ><span class="text-slate-600">Курс: {{ money(Number(payment.supplier_rate)) }}</span
+                  ><span class="text-slate-600"
+                    >Закрыто: ${{ money(Number(payment.debt_usd)) }} +
+                    {{ money(Number(payment.debt_uah)) }} грн</span
+                  ><span class="text-slate-600"
+                    >Экв.: {{ money(paymentEquivalent(payment)) }} грн · Δ
+                    {{ money(Number(payment.amount_uah) - paymentEquivalent(payment)) }} грн</span
+                  ><span class="min-w-0 flex-1 text-slate-500">{{ payment.note || '—' }}</span>
+                  <button
+                    v-if="!isGuest"
+                    :disabled="isSaving"
+                    class="rounded-lg px-2 py-1 text-rose-700 hover:bg-rose-50"
+                    @click="deletePayment(payment)"
+                  >
+                    Удалить
+                  </button>
+                </div>
+              </div>
+              <p v-else class="mt-4 text-sm text-slate-500">Платежей поставщику пока нет.</p>
             </div>
-            <p v-else class="mt-4 text-sm text-slate-500">Платежей поставщику пока нет.</p>
           </section>
 
           <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
