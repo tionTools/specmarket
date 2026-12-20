@@ -193,6 +193,11 @@ const customDatePickers = {
   orderListTo: useTemplateRef<HTMLInputElement>('orderListToPicker'),
 }
 watch(orderListPeriod, (period) => {
+  if (period === 'day') {
+    const yesterday = startOfLocalDay(new Date())
+    yesterday.setDate(yesterday.getDate() - 1)
+    orderListDate.value = inputDate(yesterday)
+  }
   window.localStorage.setItem(orderListPeriodStorageKey, period)
 })
 const isComparingPreviousPeriod = ref(false)
@@ -896,7 +901,6 @@ try {
   if (savedDates && typeof savedDates === 'object') {
     if (typeof savedDates.from === 'string' && parseInputDate(savedDates.from)) orderListFrom.value = savedDates.from
     if (typeof savedDates.to === 'string' && parseInputDate(savedDates.to)) orderListTo.value = savedDates.to
-    if (typeof savedDates.day === 'string' && parseInputDate(savedDates.day)) orderListDate.value = savedDates.day
   }
 } catch {
   // Ignore damaged browser storage.
