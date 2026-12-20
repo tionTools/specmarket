@@ -6351,10 +6351,10 @@ function orderDateTime(order: Order) {
               class="h-9 rounded-xl border border-slate-200 bg-white px-3 text-sm"
               aria-label="Общий период статистики и списка заказов"
             >
+              <option value="month">Месяц</option>
               <option value="day">День</option>
               <option value="week">Неделя</option>
               <option value="decade">Декада</option>
-              <option value="month">Месяц</option>
               <option value="last30">Последние 30 дней</option>
               <option value="custom">Произвольный период</option>
               <optgroup label="Полные месяцы">
