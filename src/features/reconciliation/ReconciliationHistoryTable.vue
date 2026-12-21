@@ -42,7 +42,7 @@ const columns = (() => {
         h('div', { class: 'flex flex-col items-start gap-0.5' }, [
           dateCell(row.original.reconciled_at),
           ...(row.original.kind === 'initial'
-            ? [h('span', { class: 'text-xs font-semibold text-slate-500' }, 'Начальное сальдо')]
+            ? [h('span', { class: 'max-w-[5rem] whitespace-normal text-xs font-semibold text-slate-500' }, 'Начальное сальдо')]
             : []),
           ...(!props.guest && row.original.id === props.latestId
             ? [
@@ -157,8 +157,8 @@ const table = useTable<typeof features, Reconciliation>({
             v-for="header in headerGroup.headers"
             :key="header.id"
             scope="col"
-            class="whitespace-nowrap border-b border-r border-slate-300 px-2 py-2.5 text-left font-semibold last:border-r-0"
-            :class="{ 'text-right': header.column.id !== 'date' }"
+            class="whitespace-nowrap border-b border-r border-slate-300 py-2.5 text-left font-semibold last:border-r-0"
+            :class="header.column.id === 'date' ? 'w-px px-1.5' : 'px-2 text-right'"
           >
             <FlexRender v-if="!header.isPlaceholder" :header="header" />
           </th>
@@ -173,8 +173,8 @@ const table = useTable<typeof features, Reconciliation>({
           <td
             v-for="cell in row.getAllCells()"
             :key="cell.id"
-            class="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2.5 align-middle tabular-nums last:border-r-0"
-            :class="{ 'text-right': cell.column.id !== 'date' }"
+            class="whitespace-nowrap border-b border-r border-slate-200 py-2.5 align-middle tabular-nums last:border-r-0"
+            :class="cell.column.id === 'date' ? 'w-px px-1.5' : 'px-2 text-right'"
           >
             <FlexRender :cell="cell" />
           </td>
