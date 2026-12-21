@@ -518,7 +518,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50 p-5 text-slate-900 sm:p-8">
+  <main class="min-h-screen bg-slate-50 p-5 text-black sm:p-8">
     <div class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -539,7 +539,7 @@ onMounted(() => {
       >
         {{ error }}
       </p>
-      <p v-if="isLoading" class="mt-5 text-sm text-slate-500">Загружаем сверку…</p>
+      <p v-if="isLoading" class="mt-5 text-sm text-black">Загружаем сверку…</p>
 
       <template v-else>
         <section
@@ -591,7 +591,7 @@ onMounted(() => {
             <div class="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 class="text-lg font-bold">Текущий долг</h2>
-                <p class="mt-1 text-sm text-slate-500">
+                <p class="mt-1 text-sm text-black">
                   Курс берётся из раздела «Цены». Snapshot себестоимостей ведётся отдельно в USD и
                   гривне.
                 </p>
@@ -602,24 +602,24 @@ onMounted(() => {
             </div>
             <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div class="grid content-start gap-3">
-                <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Параметры</p>
-                <label class="text-sm font-medium text-slate-600"
+                <p class="text-xs font-bold uppercase tracking-wide text-black">Параметры</p>
+                <label class="text-sm font-medium text-black"
                   >Курс<input
                     :value="money(usdRate)"
                     readonly
-                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-slate-700"
+                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-black"
                 /></label>
               </div>
 
               <div class="grid content-start gap-3">
-                <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Доллары</p>
-                <label class="text-sm font-medium text-slate-600"
+                <p class="text-xs font-bold uppercase tracking-wide text-black">Доллары</p>
+                <label class="text-sm font-medium text-black"
                   >Мои доллары<input
                     :value="money(myDebtUsd)"
                     readonly
-                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-slate-700"
+                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-black"
                 /></label>
-                <label class="text-sm font-medium text-slate-600"
+                <label class="text-sm font-medium text-black"
                   >Доллары 1С<input
                     id="reconciliation-accounting-usd"
                     v-model="accountingUsd"
@@ -630,7 +630,7 @@ onMounted(() => {
                     @keydown.enter.prevent="accountingUsd = committedNumericValue(accountingUsd)"
                     @keydown.tab="moveReconciliationFocus"
                 /></label>
-                <label class="text-sm font-medium text-slate-600"
+                <label class="text-sm font-medium text-black"
                   >Бронь USD<input
                     id="reconciliation-reserve-usd"
                     v-model="reserveUsd"
@@ -641,7 +641,7 @@ onMounted(() => {
                     @keydown.enter.prevent="reserveUsd = committedNumericValue(reserveUsd)"
                     @keydown.tab="moveReconciliationFocus"
                 /></label>
-                <label class="text-sm font-medium text-slate-600"
+                <label class="text-sm font-medium text-black"
                   >Сторно USD<input
                     id="reconciliation-adjustment-usd"
                     v-model="adjustmentUsd"
@@ -652,23 +652,23 @@ onMounted(() => {
                     @keydown.enter.prevent="adjustmentUsd = committedNumericValue(adjustmentUsd)"
                     @keydown.tab="moveReconciliationFocus"
                 /></label>
-                <label class="text-sm font-medium text-slate-600"
+                <label class="text-sm font-medium text-black"
                   >USD после сторно<input
                     :value="money(myDebtUsdAfterAdjustment)"
                     readonly
-                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-slate-700"
+                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-black"
                 /></label>
               </div>
 
               <div class="grid content-start gap-3">
-                <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Гривна</p>
-                <label class="text-sm font-medium text-slate-600"
+                <p class="text-xs font-bold uppercase tracking-wide text-black">Гривна</p>
+                <label class="text-sm font-medium text-black"
                   >Моя гривна<input
                     :value="money(myDebtUah)"
                     readonly
-                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-slate-700"
+                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-black"
                 /></label>
-                <label class="text-sm font-medium text-slate-600"
+                <label class="text-sm font-medium text-black"
                   >Гривна 1С<input
                     id="reconciliation-accounting-uah"
                     v-model="accountingUah"
@@ -679,7 +679,7 @@ onMounted(() => {
                     @keydown.enter.prevent="accountingUah = committedNumericValue(accountingUah)"
                     @keydown.tab="moveReconciliationFocus"
                 /></label>
-                <label class="text-sm font-medium text-slate-600"
+                <label class="text-sm font-medium text-black"
                   >Бронь грн<input
                     id="reconciliation-reserve-uah"
                     v-model="reserveUah"
@@ -690,7 +690,7 @@ onMounted(() => {
                     @keydown.enter.prevent="reserveUah = committedNumericValue(reserveUah)"
                     @keydown.tab="moveReconciliationFocus"
                 /></label>
-                <label class="text-sm font-medium text-slate-600"
+                <label class="text-sm font-medium text-black"
                   >Сторно грн<input
                     id="reconciliation-adjustment-uah"
                     v-model="adjustmentUah"
@@ -701,39 +701,39 @@ onMounted(() => {
                     @keydown.enter.prevent="adjustmentUah = committedNumericValue(adjustmentUah)"
                     @keydown.tab="moveReconciliationFocus"
                 /></label>
-                <label class="text-sm font-medium text-slate-600"
+                <label class="text-sm font-medium text-black"
                   >Гривна после сторно<input
                     :value="money(myDebtUahAfterAdjustment)"
                     readonly
-                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-slate-700"
+                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-black"
                 /></label>
               </div>
 
               <div class="grid content-start gap-3">
-                <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Итого</p>
-                <label class="text-sm font-medium text-slate-600"
+                <p class="text-xs font-bold uppercase tracking-wide text-black">Итого</p>
+                <label class="text-sm font-medium text-black"
                   >Моя сумма в грн<input
                     :value="money(myNumber)"
                     readonly
-                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-slate-700"
+                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-black"
                 /></label>
-                <label class="text-sm font-medium text-slate-600"
+                <label class="text-sm font-medium text-black"
                   >Всего 1С<input
                     :value="hasAccountingInput ? money(accountingTotal) : '—'"
                     readonly
-                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-slate-700"
+                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-black"
                 /></label>
-                <label class="text-sm font-medium text-slate-600"
+                <label class="text-sm font-medium text-black"
                   >Моя сумма после сторно<input
                     :value="money(myNumberAfterAdjustment)"
                     readonly
-                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-slate-700"
+                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-black"
                 /></label>
-                <label class="text-sm font-medium text-slate-600"
+                <label class="text-sm font-medium text-black"
                   >1С для сверки<input
                     :value="hasAccountingInput ? money(accountingForComparison) : '—'"
                     readonly
-                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-slate-700"
+                    class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 font-semibold text-black"
                 /></label>
               </div>
             </div>
@@ -745,7 +745,7 @@ onMounted(() => {
                 >Не сходится: USD {{ money(discrepancyUsd ?? 0) }} · грн
                 {{ money(discrepancyUah ?? 0) }} · итого {{ money(discrepancy ?? 0) }} грн</strong
               >
-              <strong v-else class="text-slate-500">Введите данные 1С</strong>
+              <strong v-else class="text-black">Введите данные 1С</strong>
               <button
                 :disabled="isGuest || isSaving || !hasAccountingInput"
                 class="rounded-xl bg-emerald-700 px-4 py-2.5 font-semibold text-white disabled:opacity-50"
@@ -773,7 +773,7 @@ onMounted(() => {
           <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2>
               <button
-                class="flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-slate-950"
+                class="flex items-center gap-2 text-sm font-semibold text-black hover:text-black"
                 type="button"
                 :aria-expanded="isSupplierPaymentsExpanded"
                 @click="isSupplierPaymentsExpanded = !isSupplierPaymentsExpanded"
@@ -839,7 +839,7 @@ onMounted(() => {
                 />
               </div>
               <div
-                class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600"
+                class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-black"
               >
                 <span
                   >Расчётный эквивалент: {{ money(paymentDraftEquivalent) }} грн · разница:
@@ -865,14 +865,14 @@ onMounted(() => {
                 >
                   <span>{{ payment.paid_at }}</span
                   ><strong>Перечислено: {{ money(Number(payment.amount_uah)) }} грн</strong
-                  ><span class="text-slate-600">Курс: {{ money(Number(payment.supplier_rate)) }}</span
-                  ><span class="text-slate-600"
+                  ><span class="text-black">Курс: {{ money(Number(payment.supplier_rate)) }}</span
+                  ><span class="text-black"
                     >Закрыто: ${{ money(Number(payment.debt_usd)) }} +
                     {{ money(Number(payment.debt_uah)) }} грн</span
-                  ><span class="text-slate-600"
+                  ><span class="text-black"
                     >Экв.: {{ money(paymentEquivalent(payment)) }} грн · Δ
                     {{ money(Number(payment.amount_uah) - paymentEquivalent(payment)) }} грн</span
-                  ><span class="min-w-0 flex-1 text-slate-500">{{ payment.note || '—' }}</span>
+                  ><span class="min-w-0 flex-1 text-black">{{ payment.note || '—' }}</span>
                   <button
                     v-if="!isGuest"
                     :disabled="isSaving"
@@ -883,7 +883,7 @@ onMounted(() => {
                   </button>
                 </div>
               </div>
-              <p v-else class="mt-4 text-sm text-slate-500">Платежей поставщику пока нет.</p>
+              <p v-else class="mt-4 text-sm text-black">Платежей поставщику пока нет.</p>
             </div>
           </section>
 
@@ -906,3 +906,10 @@ onMounted(() => {
     </div>
   </main>
 </template>
+
+<style scoped>
+input::placeholder {
+  color: #000;
+  opacity: 1;
+}
+</style>

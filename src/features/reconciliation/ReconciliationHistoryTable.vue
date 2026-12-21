@@ -29,7 +29,7 @@ function dateCell(value: string) {
   const [date, time] = props.dateTime(value).split(/,\s*/)
   return h('time', { datetime: value, class: 'flex flex-col items-start leading-tight' }, [
     h('span', date),
-    ...(time ? [h('span', { class: 'text-xs text-slate-500' }, time)] : []),
+    ...(time ? [h('span', { class: 'text-xs text-black' }, time)] : []),
   ])
 }
 
@@ -42,7 +42,7 @@ const columns = (() => {
         h('div', { class: 'flex flex-col items-start gap-0.5' }, [
           dateCell(row.original.reconciled_at),
           ...(row.original.kind === 'initial'
-            ? [h('span', { class: 'max-w-[5rem] whitespace-normal text-xs font-semibold text-slate-500' }, 'Начальное сальдо')]
+            ? [h('span', { class: 'max-w-[5rem] whitespace-normal text-xs font-semibold text-black' }, 'Начальное сальдо')]
             : []),
           ...(!props.guest && row.original.id === props.latestId
             ? [
@@ -108,7 +108,7 @@ const columns = (() => {
         if (item.kind === 'initial') return '—'
         return h('div', { class: 'flex flex-col items-end gap-0.5 leading-tight' }, [
           h('span', `$${props.money(reconciliationReserveUsd(item.reserve_usd))}`),
-          h('span', { class: 'text-slate-500' }, `+ ${props.money(Number(item.reserve_uah))} грн`),
+          h('span', { class: 'text-black' }, `+ ${props.money(Number(item.reserve_uah))} грн`),
         ])
       },
     },
@@ -151,7 +151,7 @@ const table = useTable<typeof features, Reconciliation>({
     class="mt-4 max-w-full overflow-x-auto rounded-lg border border-slate-200"
   >
     <table class="w-max min-w-full border-collapse text-sm">
-      <thead class="bg-slate-100 text-slate-700">
+      <thead class="bg-slate-100 text-black">
         <tr v-for="headerGroup in table.getHeaderGroups()" :key="headerGroup.id">
           <th
             v-for="header in headerGroup.headers"
@@ -182,5 +182,5 @@ const table = useTable<typeof features, Reconciliation>({
       </tbody>
     </table>
   </div>
-  <p v-else class="mt-4 text-sm text-slate-500">Зафиксированных сверок пока нет.</p>
+  <p v-else class="mt-4 text-sm text-black">Зафиксированных сверок пока нет.</p>
 </template>
