@@ -25,6 +25,14 @@ function valueCell(value: (item: Reconciliation) => string, className = 'py-2') 
     h('span', { class: className }, value(row.original))
 }
 
+function dateCell(value: string) {
+  const [date, time] = props.dateTime(value).split(/,\s*/)
+  return h('time', { datetime: value, class: 'flex flex-col items-start leading-tight' }, [
+    h('span', date),
+    ...(time ? [h('span', { class: 'text-xs text-slate-500' }, time)] : []),
+  ])
+}
+
 const columns = (() => {
   const base = [
     {
@@ -32,7 +40,7 @@ const columns = (() => {
       header: 'Дата',
       cell: ({ row }: { row: { original: Reconciliation } }) =>
         h('div', { class: 'flex flex-col items-start gap-0.5' }, [
-          h('span', props.dateTime(row.original.reconciled_at)),
+          dateCell(row.original.reconciled_at),
           ...(row.original.kind === 'initial'
             ? [h('span', { class: 'text-xs font-semibold text-slate-500' }, 'Начальное сальдо')]
             : []),
