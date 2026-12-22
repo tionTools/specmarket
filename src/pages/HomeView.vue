@@ -109,6 +109,7 @@ import { reapplyRegistryPreview } from '@/features/orders/registry-preview'
 import { currencyRateForDate, type CurrencyRateRow } from '@/features/prices/currencyRates'
 import { savePriceLinkNavigationIntent } from '@/features/prices/priceLinkNavigation'
 import PrintRegistry from '@/features/orders/PrintRegistry.vue'
+import NovaWaybillDialog from '@/features/orders/NovaWaybillDialog.vue'
 import BankBalancesCard from '@/features/banking/BankBalancesCard.vue'
 import DirectPaymentReminder from '@/features/banking/DirectPaymentReminder.vue'
 import { useBankingMonitor } from '@/features/banking/useBankingMonitor'
@@ -4875,6 +4876,29 @@ function carrierIcon(carrier: string): 'nova' | 'ukr' | 'rozetka' | 'meest' | 'g
   return 'generic'
 }
 
+const novaWaybillOrder = ref<Order | null>(null)
+function canCreateNovaWaybill(order: Order) {
+  return (
+    !isGuest.value &&
+    Boolean(order.remoteId) &&
+    (order.platform === 'Эпицентр' || !order.externalId) &&
+    carrierIcon(order.delivery.carrier) === 'nova' &&
+    !order.delivery.ttn.trim() &&
+    !isCancelledOrReturned(order) &&
+    !/заверш|закр|completed|finished|closed/i.test(order.status)
+  )
+}
+async function openNovaWaybill(order: Order) {
+  if (canCreateNovaWaybill(order) && (await waitForPendingSaves())) novaWaybillOrder.value = order
+}
+async function handleNovaWaybillCreated(ttn: string) {
+  const order = novaWaybillOrder.value
+  novaWaybillOrder.value = null
+  if (!order?.remoteId) return
+  order.delivery.ttn = ttn
+  await refreshRemoteOrders([order.remoteId])
+  showSyncMessage(`ТТН ${ttn} создана.`)
+}
 function carrierLogoKind(order: Order) {
   const kind = carrierIcon(order.delivery.carrier)
   const carrier = order.delivery.carrier.toLowerCase()
@@ -8001,6 +8025,15 @@ function orderDateTime(order: Order) {
                   </div>
                 </div>
               </dl>
+              <div v-if="canCreateNovaWaybill(order)" class="mt-4 flex justify-center">
+                <button
+                  type="button"
+                  class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+                  @click="openNovaWaybill(order)"
+                >
+                  Создать ТТН
+                </button>
+              </div>
             </aside>
           </div>
         </article>
@@ -8495,6 +8528,12 @@ function orderDateTime(order: Order) {
       @restoreUnchecked="restoreUncheckedPrintedOrders"
     />
   </div>
+  <NovaWaybillDialog
+    v-if="novaWaybillOrder"
+    :order="novaWaybillOrder"
+    @close="novaWaybillOrder = null"
+    @created="handleNovaWaybillCreated"
+  />
 </template>
 
 <style scoped>
