@@ -5,9 +5,10 @@ import { supabase } from '@/lib/supabase'
 interface NovaEntry {
   Ref: string
   Description: string
+  DescriptionRu?: string
   AreaDescription?: string
   SettlementTypeDescription?: string
-  Number?: string
+  Number?: string | number
 }
 const props = defineProps<{
   orderId: string
@@ -20,10 +21,22 @@ const props = defineProps<{
 const emit = defineEmits<{
   selected: [city: string, warehouse: string, cityName: string, warehouseNumber: string]
 }>()
-const search = ref(props.initialCity.split(/\s+-\s+|[,:]/)[0]?.trim() ?? '')
-const warehouseSearch = ref(
-  props.initialAddress?.match(/(?:№|відділення\s*|поштомат\s*)(\s*\d+)/i)?.[1]?.trim() ?? '',
-)
+function normalizeCity(value: string) {
+  const name = value
+    .trim()
+    .replace(/^(?:г|м|с)\.\s*/i, '')
+    .toLowerCase()
+  return name === 'харьков' ? 'харків' : name
+}
+const initialCity = props.initialCity.split(/\s+-\s+|[,:]/)[0]?.trim() ?? ''
+const search = ref(normalizeCity(initialCity) === 'харків' ? 'Харків' : initialCity)
+const initialAddress = props.initialAddress?.trim() ?? ''
+const warehouseNumber =
+  initialAddress.match(/^(?:№\s*)?(\d+)\s*(?:$|[,;])/)?.[1] ??
+  initialAddress.match(/(?:відділення|отделение|поштомат|почтомат)\s*(?:№\s*)?(\d+)/i)?.[1] ??
+  initialAddress.match(/№\s*(\d+)/)?.[1] ??
+  ''
+const warehouseSearch = ref(warehouseNumber)
 const cities = ref<NovaEntry[]>([])
 const warehouses = ref<NovaEntry[]>([])
 const city = ref('')
@@ -46,7 +59,12 @@ async function lookup(action: 'cities' | 'warehouses') {
       body: {
         orderId: props.orderId,
         action,
-        search: action === 'cities' ? search.value : warehouseSearch.value,
+        search:
+          action === 'cities' && normalizeCity(search.value) === 'харків'
+            ? 'Харків'
+            : action === 'cities'
+              ? search.value
+              : warehouseSearch.value,
         city: city.value,
       },
     })
@@ -55,8 +73,10 @@ async function lookup(action: 'cities' | 'warehouses') {
     if (action === 'cities') {
       cities.value = data.rows
       if (!cities.value.length) errorMessage.value = 'Город не найден.'
-      const exact = cities.value.filter(
-        (item) => item.Description.toLowerCase() === search.value.trim().toLowerCase(),
+      const exact = cities.value.filter((item) =>
+        [item.Description, item.DescriptionRu ?? ''].some(
+          (name) => normalizeCity(name) === normalizeCity(search.value),
+        ),
       )
       const remembered = cities.value.find((item) => item.Ref === props.initialCityRef)
       if (remembered) city.value = remembered.Ref
@@ -65,7 +85,9 @@ async function lookup(action: 'cities' | 'warehouses') {
       warehouses.value = data.rows
       if (!warehouses.value.length)
         errorMessage.value = 'Отделение не найдено. Уточните номер или название.'
-      const exact = warehouses.value.filter((item) => item.Number === warehouseSearch.value.trim())
+      const exact = warehouses.value.filter(
+        (item) => String(item.Number ?? '') === warehouseSearch.value.trim(),
+      )
       const remembered = warehouses.value.find((item) => item.Ref === props.initialWarehouseRef)
       if (remembered || (exact.length === 1 && exact[0])) {
         warehouse.value = (remembered ?? exact[0])?.Ref ?? ''
@@ -88,7 +110,7 @@ function selectWarehouse() {
     city.value,
     warehouse.value,
     cities.value.find((item) => item.Ref === city.value)?.Description ?? '',
-    warehouses.value.find((item) => item.Ref === warehouse.value)?.Number ?? '',
+    String(warehouses.value.find((item) => item.Ref === warehouse.value)?.Number ?? ''),
   )
 }
 </script>

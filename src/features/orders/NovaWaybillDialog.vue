@@ -31,11 +31,11 @@ const cost = Math.round(getNetOrderAmount(props.order) * 100) / 100
 const isCod = /pay_on_delivery|postpayment|cash_on_delivery|cod|налож|післяплат/i.test(
   props.order.delivery.paymentMethod ?? '',
 )
-const [recipientLastName = '', recipientFirstName = '', ...recipientMiddleName] = (
-  props.order.delivery.recipient || props.order.customer
-)
-  .trim()
-  .split(/\s+/)
+const recipientParts = (props.order.delivery.recipient || props.order.customer).trim().split(/\s+/)
+const [first = '', second = '', ...recipientMiddleName] = recipientParts
+const manualTwoPartName = !props.order.externalId && recipientParts.length === 2
+const recipientFirstName = manualTwoPartName ? first : second
+const recipientLastName = manualTwoPartName ? second : first
 const draft = reactive({
   sender: '',
   contact: '',
@@ -112,16 +112,27 @@ async function loadContacts() {
   isBusy.value = true
   errorMessage.value = ''
   try {
-    contacts.value = (await invoke('contacts', { sender: draft.sender })).rows
-    const matching = contacts.value.filter((person) =>
-      (person.Phones ?? '').replace(/\D/g, '').includes(defaultSenderPhone.slice(-9)),
-    )
+    const rows: NovaPerson[] = (await invoke('contacts', { sender: draft.sender })).rows
+    const matchesPhone = (person: NovaPerson) =>
+      (person.Phones ?? '').replace(/\D/g, '').includes(defaultSenderPhone.slice(-9))
+    const unique = new Map<string, NovaPerson>()
+    for (const person of rows) {
+      const name = person.Description.trim().replace(/\s+/g, ' ').toLowerCase()
+      const current = unique.get(name)
+      if (!current || (!matchesPhone(current) && matchesPhone(person))) {
+        unique.set(name, person)
+      }
+    }
+    contacts.value = [...unique.values()]
+    const matching = contacts.value.filter(matchesPhone)
     const remembered = contacts.value.find((person) => person.Ref === lastSender.value.contact)
     if (matching.length === 1 && matching[0]) {
       draft.contact = matching[0].Ref
     } else if (remembered || contacts.value.length === 1) {
       draft.contact = (remembered ?? contacts.value[0])?.Ref ?? ''
     }
+    if (!contacts.value.length)
+      errorMessage.value = 'В кабинете Новой почты нет контакта отправителя.'
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : 'Ошибка загрузки контактов.'
   } finally {
@@ -203,7 +214,14 @@ async function handleCreate() {
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="text-sm"
               >Отправитель
+              <div
+                v-if="senders.length === 1"
+                class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 p-2"
+              >
+                {{ senders[0]?.Description }}
+              </div>
               <select
+                v-else
                 v-model="draft.sender"
                 class="mt-1 w-full rounded-lg border border-slate-300 p-2"
                 @change="loadContacts"
@@ -214,7 +232,7 @@ async function handleCreate() {
                 </option>
               </select>
             </label>
-            <label class="text-sm"
+            <label v-if="contacts.length > 1 || !draft.contact" class="text-sm"
               >Контакт отправителя
               <select
                 v-model="draft.contact"

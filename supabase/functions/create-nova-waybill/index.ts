@@ -115,11 +115,12 @@ Deno.serve(async (request) => {
       });
     }
     if (action === "warehouses") {
+      const search = text(body.search);
       return reply({
         ok: true,
         rows: await nova("Address", "getWarehouses", {
           CityRef: ref(body.city),
-          FindByString: text(body.search),
+          ...(/^\d+$/.test(search) ? { WarehouseId: search } : { FindByString: search }),
           Limit: "100",
           Page: "1",
         }),
