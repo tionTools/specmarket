@@ -13,7 +13,10 @@ interface NovaPerson {
   canPaymentControl?: boolean | null
 }
 const props = defineProps<{ order: Order }>()
-const emit = defineEmits<{ close: []; created: [ttn: string] }>()
+const emit = defineEmits<{
+  close: []
+  created: [ttn: string, epicentrSynced?: boolean, epicentrMessage?: string]
+}>()
 const orderId = props.order.remoteId ?? ''
 const defaultSenderPhone = '+380685655552'
 const defaultSenderCity = 'Циркуни'
@@ -197,7 +200,7 @@ async function handleCreate() {
       cityName: senderCityName.value,
       warehouseNumber: senderWarehouseNumber.value,
     }
-    emit('created', result.ttn)
+    emit('created', result.ttn, result.epicentrSynced, result.epicentrMessage)
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : 'Не удалось создать ТТН.'
   } finally {

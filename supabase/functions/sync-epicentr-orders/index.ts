@@ -764,6 +764,7 @@ Deno.serve(async (request) => {
       delivery: {
         carrier: deliveryCarrier,
         ttn: deliveryTtn,
+        epicentrTtn: readableText(shipment?.number),
         recipient: recipientName,
         recipientPhone,
         city,

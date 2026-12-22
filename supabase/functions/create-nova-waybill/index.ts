@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { syncEpicentrWaybill } from "./epicentr.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -81,7 +82,7 @@ Deno.serve(async (request) => {
     const admin = createClient(url, serviceKey);
     const orderId = ref(body.orderId);
     const { data: order, error: readError } = await admin.from("crm_orders")
-      .select("id, order_number, platform, external_id, status, delivery").eq("id", orderId)
+      .select("id, platform, external_id, status, delivery").eq("id", orderId)
       .single();
     if (readError || !order) throw new Error("Заказ не найден.");
     if (order.platform !== "Эпицентр" && order.external_id) {
@@ -91,7 +92,6 @@ Deno.serve(async (request) => {
     if (!/nova|новая почта|нова пошта/i.test(text(delivery.carrier))) {
       throw new Error("В заказе выбрана другая служба доставки.");
     }
-    if (text(delivery.ttn)) throw new Error("У заказа уже есть ТТН.");
     if (
       /скас|отмен|cancel|повер|возврат|return|refund|заверш|закр|completed|finished|closed/i.test(
         order.status,
@@ -100,6 +100,48 @@ Deno.serve(async (request) => {
       throw new Error("Заказ завершён, отменён или возвращён.");
     }
     const action = text(body.action);
+    const epicentrExternalId = order.platform === "Эпицентр" ? text(order.external_id) : "";
+    async function publishToEpicentr(ttn: string): Promise<Row> {
+      if (!epicentrExternalId) return { ok: true, ttn };
+      let epicentrMessage = "";
+      try {
+        await syncEpicentrWaybill(
+          epicentrExternalId,
+          ttn,
+          Deno.env.get("EPICENTR_API_TOKEN") ?? "",
+        );
+      } catch (error) {
+        epicentrMessage = error instanceof Error ? error.message : "Эпицентр не подтвердил ТТН.";
+      }
+      // Persist the marketplace result without replacing concurrent payment or delivery edits.
+      try {
+        const { data: current, error } = await admin.from("crm_orders")
+          .select("delivery,updated_at").eq("id", orderId).single();
+        if (!error && current && text(current.delivery?.ttn).replace(/\s/g, "") === ttn) {
+          const observed = epicentrMessage ? (current.delivery.epicentrTtn ?? "") : ttn;
+          await admin.from("crm_orders").update({
+            delivery: { ...current.delivery, epicentrTtn: observed },
+          }).eq("id", orderId).eq("updated_at", current.updated_at);
+        }
+      } catch {
+        // A subsequent marketplace sync will refresh the observed number.
+      }
+      return {
+        ok: true,
+        ttn,
+        epicentrSynced: !epicentrMessage,
+        ...(epicentrMessage ? { epicentrMessage } : {}),
+      };
+    }
+    if (action === "sync_epicentr") {
+      if (order.platform !== "Эпицентр" || !order.external_id) {
+        throw new Error("Заказ не относится к Эпицентру.");
+      }
+      const ttn = text(delivery.ttn).replace(/\s/g, "");
+      if (!/^\d{14}$/.test(ttn)) throw new Error("В заказе отсутствует номер ТТН Новой почты.");
+      return reply(await publishToEpicentr(ttn));
+    }
+    if (text(delivery.ttn)) throw new Error("У заказа уже есть ТТН.");
     if (action === "senders") {
       const senders = await nova("Counterparty", "getCounterparties", {
         CounterpartyProperty: "Sender",
@@ -195,7 +237,6 @@ Deno.serve(async (request) => {
         month: "2-digit",
         year: "numeric",
       }).format(new Date()),
-      InfoRegClientBarcodes: String(order.order_number),
       ...(cod > 0 ? { AfterpaymentOnGoodsCost: String(cod) } : {}),
     };
 
@@ -211,7 +252,7 @@ Deno.serve(async (request) => {
       }
       const { error } = await admin.rpc("attach_crm_nova_waybill", { p_order_id: orderId });
       if (error) throw new Error("ТТН уже создана: " + previous.ttn + ". " + error.message);
-      return reply({ ok: true, ttn: previous.ttn });
+      return reply(await publishToEpicentr(previous.ttn));
     }
     if (cod > 0 && await senderPaymentControl(ref(body.sender)) === false) {
       throw new Error(
@@ -278,7 +319,7 @@ Deno.serve(async (request) => {
       p_order_id: orderId,
     });
     if (attachError) throw new Error("ТТН создана: " + ttn + ". " + attachError.message);
-    return reply({ ok: true, ttn });
+    return reply(await publishToEpicentr(ttn));
   } catch (error) {
     return reply({
       ok: false,

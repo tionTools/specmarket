@@ -42,6 +42,8 @@ export interface ShipmentHistoryEntry {
 export interface Delivery {
   carrier: DeliveryCarrier
   ttn: string
+  /** Last waybill number confirmed by Epicentr. */
+  epicentrTtn?: string
   /** Legacy: previous TTNs. Kept for backward compatibility; do not pair by index with addressHistory. */
   ttnHistory?: string[]
   /** Structured TTN/address snapshots for current delivery and all known changes. */

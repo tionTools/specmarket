@@ -4891,14 +4891,50 @@ function canCreateNovaWaybill(order: Order) {
 async function openNovaWaybill(order: Order) {
   if (canCreateNovaWaybill(order) && (await waitForPendingSaves())) novaWaybillOrder.value = order
 }
-async function handleNovaWaybillCreated(ttn: string) {
+async function handleNovaWaybillCreated(ttn: string, epicentrSynced?: boolean, epicentrMessage?: string) {
   const order = novaWaybillOrder.value
   novaWaybillOrder.value = null
   if (!order?.remoteId) return
   order.delivery.ttn = ttn
+  if (epicentrSynced) order.delivery.epicentrTtn = ttn
+  else if (epicentrSynced === false) order.delivery.epicentrTtn ??= ''
   await refreshRemoteOrders([order.remoteId])
-  showSyncMessage(`ТТН ${ttn} создана.`)
+  if (epicentrSynced === false) {
+    showSyncError(`ТТН ${ttn} создана и сохранена. Эпицентр: ${epicentrMessage ?? 'Передача не подтверждена.'}`)
+    return
+  }
+  showSyncMessage(epicentrSynced ? `ТТН ${ttn} создана и передана в Эпицентр.` : `ТТН ${ttn} создана.`)
 }
+const syncingNovaEpicentrOrderId = ref<string | null>(null)
+function canSyncNovaEpicentr(order: Order) {
+  const ttn = order.delivery.ttn.replace(/\s/g, '')
+  return !isGuest.value && Boolean(order.remoteId && order.externalId) &&
+    order.platform === 'Эпицентр' && carrierIcon(order.delivery.carrier) === 'nova' &&
+    /^\d{14}$/.test(ttn) && order.delivery.epicentrTtn !== undefined && order.delivery.epicentrTtn !== ttn &&
+    !isCancelledOrReturned(order) && !/заверш|закр|completed|finished|closed/i.test(order.status)
+}
+async function syncNovaEpicentr(order: Order) {
+  if (!supabase || !order.remoteId || !canSyncNovaEpicentr(order) || syncingNovaEpicentrOrderId.value) return
+  syncingNovaEpicentrOrderId.value = order.remoteId
+  try {
+    if (!(await waitForPendingSaves())) return
+    const { data, error } = await supabase.functions.invoke('create-nova-waybill', {
+      body: { orderId: order.remoteId, action: 'sync_epicentr' },
+    })
+    if (error || !data?.ok || !data.epicentrSynced) {
+      showSyncError(data?.epicentrMessage ?? data?.message ?? error?.message ?? 'Не удалось передать ТТН.')
+      return
+    }
+    order.delivery.epicentrTtn = data.ttn
+    await refreshRemoteOrders([order.remoteId])
+    showSyncMessage(`ТТН ${data.ttn} передана в Эпицентр.`)
+  } catch (error) {
+    showSyncError(error instanceof Error ? error.message : 'Не удалось передать ТТН.')
+  } finally {
+    syncingNovaEpicentrOrderId.value = null
+  }
+}
+
 function carrierLogoKind(order: Order) {
   const kind = carrierIcon(order.delivery.carrier)
   const carrier = order.delivery.carrier.toLowerCase()
@@ -8025,6 +8061,16 @@ function orderDateTime(order: Order) {
                   </div>
                 </div>
               </dl>
+              <div v-if="canSyncNovaEpicentr(order)" class="mt-4 flex justify-center">
+                <button
+                  type="button"
+                  :disabled="syncingNovaEpicentrOrderId !== null"
+                  class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                  @click="syncNovaEpicentr(order)"
+                >
+                  {{ syncingNovaEpicentrOrderId === order.remoteId ? 'Передача…' : 'Передать ТТН в Эпицентр' }}
+                </button>
+              </div>
               <div v-if="canCreateNovaWaybill(order)" class="mt-4 flex justify-center">
                 <button
                   type="button"
