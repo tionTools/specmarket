@@ -46,6 +46,7 @@ function intervalMinutes() {
 
 function hasActiveTracking(delivery: JsonRecord) {
   const normalizedStatus = text(delivery.trackingNormalizedStatus)
+  if (carrierKind(delivery) === 'nova' && normalizedStatus === 'deleted' && text(delivery.ttn)) return true
   return needsMeestReturnCorrection(delivery) ||
     (Boolean(normalizedStatus) && !['delivered', 'returned', 'cancelled', 'deleted'].includes(normalizedStatus))
 }
@@ -230,6 +231,13 @@ export async function runTrackingWorker(
         }
         checked += 1
         if (changed) {
+          // Release only the confirmed deleted waybill's reservation. A new reservation must never be removed.
+          if (result.provider === 'nova_poshta_api' && result.source === 'carrier_api' &&
+            result.normalizedStatus === 'deleted' && !text(nextDelivery.ttn) && text(currentDelivery.ttn)) {
+            const { error: releaseError } = await admin.from('crm_nova_waybills').delete()
+              .eq('order_id', row.id).eq('ttn', text(currentDelivery.ttn))
+            if (releaseError) throw releaseError
+          }
           const waivePromoShipping = shouldWaivePromPromoShippingForUnclaimedReturn({
             platform: text(currentRow.platform),
             orderStatus: text(currentRow.status),

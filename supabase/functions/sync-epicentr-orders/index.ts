@@ -744,7 +744,9 @@ Deno.serve(async (request) => {
     })
     const deliveryCarrier = readableText(shipment?.provider) || readableText(previousDelivery.carrier) || 'Эпицентр'
     const ttnAfterCancellation = epicentrCancellationTtn(statusCode, readableText(shipment?.number), previousDelivery)
-    const deliveryTtn = ttnAfterCancellation.ttn
+    const deletedTtn = readableText(previousDelivery.trackingDeletedTtn).replace(/\s/g, '')
+    const deliveryTtn = deletedTtn && ttnAfterCancellation.ttn.replace(/\s/g, '') === deletedTtn
+      ? '' : ttnAfterCancellation.ttn
     const orderUsdRate = usdRateForDate(usdRateSchedule, formatOrderDate(source.createdAt))
     const data = {
       external_id: externalId,
@@ -777,6 +779,11 @@ Deno.serve(async (request) => {
         ...savedPayment,
         shippingSource,
         ...preserveTracking(previousDelivery, deliveryCarrier, ttnAfterCancellation.retired ? readableText(previousDelivery.ttn) : deliveryTtn, { city, address }),
+        ...(deletedTtn ? {
+          trackingDeletedTtn: deletedTtn,
+          ...(previousDelivery.ttnHistory ? { ttnHistory: previousDelivery.ttnHistory } : {}),
+          ...(previousDelivery.shipmentHistory ? { shipmentHistory: previousDelivery.shipmentHistory } : {}),
+        } : {}),
         ...(ttnAfterCancellation.retired ? { ttn: '', ttnHistory: ttnAfterCancellation.ttnHistory } : {}),
         printCheckedAt: typeof previousDelivery.printCheckedAt === 'string' ? previousDelivery.printCheckedAt : undefined,
         printedAt: typeof previousDelivery.printedAt === 'string' ? previousDelivery.printedAt : undefined,

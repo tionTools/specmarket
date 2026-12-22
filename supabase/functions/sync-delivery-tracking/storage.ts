@@ -291,6 +291,8 @@ export function sameShipment(left: JsonRecord, right: JsonRecord) {
 }
 
 export function trackingChanged(delivery: JsonRecord, result: TrackingResult) {
+  if (result.provider === 'nova_poshta_api' && result.source === 'carrier_api' && result.normalizedStatus === 'deleted' && text(delivery.ttn) &&
+    (!result.activeTtn || shipmentValue(result.activeTtn) === shipmentValue(delivery.ttn))) return true
   if (hasDuplicateHistoryTtn(delivery.shipmentHistory)) return true
   if (text(delivery.ttn) && !historyRows(delivery.shipmentHistory).length) return true
   if (nextReturnArrived(delivery, result) !== (delivery.trackingReturnArrived === true)) return true
@@ -435,6 +437,17 @@ export function mergeTrackingDelivery(
     for (const [key, value] of Object.entries(result.details)) {
       if (value !== undefined) nextDelivery[key] = value
     }
+  }
+  if (result.provider === 'nova_poshta_api' && result.source === 'carrier_api' && result.normalizedStatus === 'deleted' &&
+    oldTtn && shipmentValue(activeTtn) === shipmentValue(oldTtn)) {
+    if (!history.some((entry) => shipmentValue(entry.ttn) === shipmentValue(oldTtn))) {
+      nextDelivery.shipmentHistory = appendHistoryEntry(history, snapshotEntry(currentDelivery, 'original', baselineSource, changedAt), changedAt)
+    }
+    nextDelivery.trackingDeletedTtn = oldTtn
+    nextDelivery.ttnHistory = pushUnique(Array.isArray(nextDelivery.ttnHistory) ? nextDelivery.ttnHistory.map(text).filter(Boolean) : [], oldTtn)
+    nextDelivery.ttn = ''
+    nextDelivery.status = 'Запланировано'
+    for (const key of ['trackingStatus', 'trackingNormalizedStatus', 'trackingStatusCode', 'trackingEventAt', 'trackingEvents', 'trackingBuyerReceived', 'trackingReturnInProgress', 'trackingReturnArrived', 'printedAt', 'printCheckedAt', 'labelEmailSentAt', 'labelEmailSentTtn', 'labelEmailMessageId']) delete nextDelivery[key]
   }
   return nextDelivery
 }
