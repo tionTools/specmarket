@@ -10,6 +10,7 @@ interface NovaPerson {
   Ref: string
   Description: string
   Phones?: string
+  canPaymentControl?: boolean | null
 }
 const props = defineProps<{ order: Order }>()
 const emit = defineEmits<{ close: []; created: [ttn: string] }>()
@@ -60,6 +61,12 @@ const draft = reactive({
 })
 const senders = ref<NovaPerson[]>([])
 const contacts = ref<NovaPerson[]>([])
+const selectedSender = computed(() => senders.value.find((person) => person.Ref === draft.sender))
+function senderPaymentLabel(person: NovaPerson) {
+  if (person.canPaymentControl === true) return 'контроль оплаты доступен'
+  if (person.canPaymentControl === false) return 'контроль оплаты недоступен'
+  return 'контроль оплаты не проверен'
+}
 const isBusy = ref(false)
 const errorMessage = ref('')
 const validationErrors = computed(() => {
@@ -68,6 +75,8 @@ const validationErrors = computed(() => {
   const validPhone = (value: string) =>
     /^380\d{9}$/.test(value.replace(/\D/g, '').replace(/^0/, '380'))
   if (!draft.sender) errors.push('Выберите отправителя')
+  if (Number(draft.cod) > 0 && selectedSender.value?.canPaymentControl === false)
+    errors.push('Выберите отправителя с подключённым контролем оплаты')
   if (!draft.contact) errors.push('Выберите контакт отправителя')
   if (!validPhone(draft.senderPhone)) errors.push('Проверьте телефон отправителя')
   if (!draft.senderCity || !draft.senderWarehouse) errors.push('Выберите отделение отправления')
@@ -81,7 +90,7 @@ const validationErrors = computed(() => {
     Number(draft.cod) < 0 ||
     Number(draft.cod) > Number(draft.cost)
   ) {
-    errors.push('Проверьте наложенный платёж')
+    errors.push('Проверьте сумму контроля оплаты')
   }
   if (!positive(draft.weight)) errors.push('Введите вес в килограммах')
   if (!positive(draft.length)) errors.push('Введите длину упаковки')
@@ -143,9 +152,11 @@ onMounted(async () => {
   isBusy.value = true
   try {
     senders.value = (await invoke('senders')).rows
-    const remembered = senders.value.find((person) => person.Ref === lastSender.value.sender)
-    if (remembered || (senders.value.length === 1 && senders.value[0])) {
-      draft.sender = (remembered ?? senders.value[0])?.Ref ?? ''
+    const eligible = senders.value.filter((person) => person.canPaymentControl === true)
+    const candidates = eligible.length ? eligible : senders.value
+    const remembered = candidates.find((person) => person.Ref === lastSender.value.sender)
+    if (remembered || candidates.length === 1) {
+      draft.sender = (remembered ?? candidates[0])?.Ref ?? ''
       await loadContacts()
     }
     if (!senders.value.length) errorMessage.value = 'В кабинете Новой почты нет отправителей.'
@@ -228,9 +239,21 @@ async function handleCreate() {
               >
                 <option value="" disabled>Выберите отправителя</option>
                 <option v-for="person in senders" :key="person.Ref" :value="person.Ref">
-                  {{ person.Description }}
+                  {{ person.Description }} · {{ senderPaymentLabel(person) }}
                 </option>
               </select>
+              <span
+                v-if="selectedSender"
+                class="mt-1 block text-xs"
+                :class="
+                  selectedSender.canPaymentControl === true
+                    ? 'text-emerald-700'
+                    : selectedSender.canPaymentControl === false
+                      ? 'text-red-700'
+                      : 'text-slate-700'
+                "
+                >{{ senderPaymentLabel(selectedSender) }}</span
+              >
             </label>
             <label v-if="contacts.length > 1 || !draft.contact" class="text-sm"
               >Контакт отправителя
@@ -351,7 +374,7 @@ async function handleCreate() {
                 class="mt-1 w-full rounded-lg border border-slate-300 p-2"
             /></label>
             <label class="text-sm"
-              >Наложенный платёж, грн<input
+              >Контроль оплаты, грн<input
                 v-model.number="draft.cod"
                 required
                 type="number"

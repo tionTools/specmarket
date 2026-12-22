@@ -52,6 +52,18 @@ async function nova(
   return body.data;
 }
 
+async function senderPaymentControl(sender: string): Promise<boolean | null> {
+  try {
+    const [options] = await nova("Counterparty", "getCounterpartyOptions", { Ref: sender });
+    const value = options?.CanAfterpaymentOnGoodsCost;
+    if (value === true || value === "true" || value === "1" || value === 1) return true;
+    if (value === false || value === "false" || value === "0" || value === 0) return false;
+  } catch {
+    // The creation request still uses payment control; Nova Poshta validates the service.
+  }
+  return null;
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -89,13 +101,15 @@ Deno.serve(async (request) => {
     }
     const action = text(body.action);
     if (action === "senders") {
-      return reply({
-        ok: true,
-        rows: await nova("Counterparty", "getCounterparties", {
-          CounterpartyProperty: "Sender",
-          Page: "1",
-        }),
+      const senders = await nova("Counterparty", "getCounterparties", {
+        CounterpartyProperty: "Sender",
+        Page: "1",
       });
+      const rows = await Promise.all(senders.map(async (sender) => ({
+        ...sender,
+        canPaymentControl: await senderPaymentControl(ref(sender.Ref)),
+      })));
+      return reply({ ok: true, rows });
     }
     if (action === "contacts") {
       return reply({
@@ -182,15 +196,7 @@ Deno.serve(async (request) => {
         year: "numeric",
       }).format(new Date()),
       InfoRegClientBarcodes: String(order.order_number),
-      ...(cod > 0
-        ? {
-          BackwardDeliveryData: [{
-            PayerType: "Recipient",
-            CargoType: "Money",
-            RedeliveryString: String(cod),
-          }],
-        }
-        : {}),
+      ...(cod > 0 ? { AfterpaymentOnGoodsCost: String(cod) } : {}),
     };
 
     const { data: previous, error: previousError } = await admin.from("crm_nova_waybills").select(
@@ -207,6 +213,12 @@ Deno.serve(async (request) => {
       if (error) throw new Error("ТТН уже создана: " + previous.ttn + ". " + error.message);
       return reply({ ok: true, ttn: previous.ttn });
     }
+    if (cod > 0 && await senderPaymentControl(ref(body.sender)) === false) {
+      throw new Error(
+        "У выбранного отправителя не подключён контроль оплаты. Выберите отправителя с действующим договором NovaPay.",
+      );
+    }
+
     const { error: claimError } = await admin.from("crm_nova_waybills").insert({
       order_id: orderId,
     });
