@@ -14,6 +14,9 @@ interface NovaPerson {
 const props = defineProps<{ order: Order }>()
 const emit = defineEmits<{ close: []; created: [ttn: string] }>()
 const orderId = props.order.remoteId ?? ''
+const defaultSenderPhone = '+380685655552'
+const defaultSenderCity = 'Циркуни'
+const defaultSenderAddress = 'Відділення №1 (до 200 кг на одне місце): вул. Соборна, 24/1'
 const lastSender = useStorage('specmarket-nova-sender', {
   sender: '',
   contact: '',
@@ -36,7 +39,7 @@ const [recipientLastName = '', recipientFirstName = '', ...recipientMiddleName] 
 const draft = reactive({
   sender: '',
   contact: '',
-  senderPhone: '',
+  senderPhone: defaultSenderPhone,
   senderCity: '',
   senderWarehouse: '',
   recipientCity: '',
@@ -92,21 +95,26 @@ async function invoke(action: string, fields: Record<string, unknown> = {}) {
   return data
 }
 function handleContact() {
-  draft.senderPhone = contacts.value.find((person) => person.Ref === draft.contact)?.Phones ?? ''
+  draft.senderPhone =
+    contacts.value.find((person) => person.Ref === draft.contact)?.Phones || defaultSenderPhone
 }
 async function loadContacts() {
   draft.contact = ''
-  draft.senderPhone = ''
+  draft.senderPhone = defaultSenderPhone
   contacts.value = []
   if (!draft.sender) return
   isBusy.value = true
   errorMessage.value = ''
   try {
     contacts.value = (await invoke('contacts', { sender: draft.sender })).rows
+    const matching = contacts.value.filter((person) =>
+      (person.Phones ?? '').replace(/\D/g, '').includes(defaultSenderPhone.slice(-9)),
+    )
     const remembered = contacts.value.find((person) => person.Ref === lastSender.value.contact)
-    if (remembered || (contacts.value.length === 1 && contacts.value[0])) {
+    if (matching.length === 1 && matching[0]) {
+      draft.contact = matching[0].Ref
+    } else if (remembered || contacts.value.length === 1) {
       draft.contact = (remembered ?? contacts.value[0])?.Ref ?? ''
-      handleContact()
     }
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : 'Ошибка загрузки контактов.'
@@ -254,10 +262,8 @@ async function handleCreate() {
           <div class="grid gap-3 sm:grid-cols-2">
             <NovaWarehousePicker
               :order-id="orderId"
-              :initial-city="lastSender.cityName"
-              :initial-address="lastSender.warehouseNumber ? '№' + lastSender.warehouseNumber : ''"
-              :initial-city-ref="lastSender.city"
-              :initial-warehouse-ref="lastSender.warehouse"
+              :initial-city="defaultSenderCity"
+              :initial-address="defaultSenderAddress"
               label="Отделение отправления"
               @selected="handleSenderWarehouse"
             />
