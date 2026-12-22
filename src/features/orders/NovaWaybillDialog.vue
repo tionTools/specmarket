@@ -62,29 +62,35 @@ const senders = ref<NovaPerson[]>([])
 const contacts = ref<NovaPerson[]>([])
 const isBusy = ref(false)
 const errorMessage = ref('')
-const canCreate = computed(
-  () =>
-    !!(
-      draft.sender &&
-      draft.contact &&
-      draft.senderPhone &&
-      draft.senderCity &&
-      draft.senderWarehouse &&
-      draft.recipientCity &&
-      draft.recipientWarehouse &&
-      draft.recipientLastName.trim() &&
-      draft.recipientFirstName.trim() &&
-      draft.recipientPhone &&
-      draft.cost > 0 &&
-      draft.cod >= 0 &&
-      draft.cod <= draft.cost &&
-      Number(draft.weight) > 0 &&
-      Number(draft.length) > 0 &&
-      Number(draft.width) > 0 &&
-      Number(draft.height) > 0 &&
-      draft.description.trim()
-    ),
-)
+const validationErrors = computed(() => {
+  const errors: string[] = []
+  const positive = (value: unknown) => Number.isFinite(Number(value)) && Number(value) > 0
+  const validPhone = (value: string) =>
+    /^380\d{9}$/.test(value.replace(/\D/g, '').replace(/^0/, '380'))
+  if (!draft.sender) errors.push('Выберите отправителя')
+  if (!draft.contact) errors.push('Выберите контакт отправителя')
+  if (!validPhone(draft.senderPhone)) errors.push('Проверьте телефон отправителя')
+  if (!draft.senderCity || !draft.senderWarehouse) errors.push('Выберите отделение отправления')
+  if (!draft.recipientCity || !draft.recipientWarehouse) errors.push('Выберите отделение получения')
+  if (!draft.recipientLastName.trim()) errors.push('Введите фамилию получателя')
+  if (!draft.recipientFirstName.trim()) errors.push('Введите имя получателя')
+  if (!validPhone(draft.recipientPhone)) errors.push('Проверьте телефон получателя')
+  if (!positive(draft.cost)) errors.push('Введите объявленную стоимость')
+  if (
+    !Number.isFinite(Number(draft.cod)) ||
+    Number(draft.cod) < 0 ||
+    Number(draft.cod) > Number(draft.cost)
+  ) {
+    errors.push('Проверьте наложенный платёж')
+  }
+  if (!positive(draft.weight)) errors.push('Введите вес в килограммах')
+  if (!positive(draft.length)) errors.push('Введите длину упаковки')
+  if (!positive(draft.width)) errors.push('Введите ширину упаковки')
+  if (!positive(draft.height)) errors.push('Введите высоту упаковки')
+  if (!draft.description.trim()) errors.push('Введите описание груза')
+  return errors
+})
+const hasAttemptedCreate = ref(false)
 async function invoke(action: string, fields: Record<string, unknown> = {}) {
   if (!supabase) throw new Error('Supabase недоступен.')
   const { data, error } = await supabase.functions.invoke('create-nova-waybill', {
@@ -154,9 +160,11 @@ function handleRecipientWarehouse(city: string, warehouse: string) {
   draft.recipientWarehouse = warehouse
 }
 async function handleCreate() {
-  if (!canCreate.value || isBusy.value) return
-  isBusy.value = true
+  if (isBusy.value) return
+  hasAttemptedCreate.value = true
   errorMessage.value = ''
+  if (validationErrors.value.length) return
+  isBusy.value = true
   try {
     const result = await invoke('create', { ...draft })
     lastSender.value = {
@@ -185,6 +193,7 @@ async function handleCreate() {
     >
       <form
         class="max-h-[95vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-2xl bg-white p-5 text-slate-950 shadow-xl"
+        novalidate
         @submit.prevent="handleCreate"
       >
         <h2 id="nova-waybill-title" class="text-lg font-bold">
@@ -362,6 +371,16 @@ async function handleCreate() {
         <p v-if="errorMessage" class="rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700">
           {{ errorMessage }}
         </p>
+        <div
+          v-if="hasAttemptedCreate && validationErrors.length"
+          class="rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700"
+          role="alert"
+        >
+          <p>Для создания ТТН заполните или проверьте поля</p>
+          <ul class="mt-1 list-disc pl-5">
+            <li v-for="message in validationErrors" :key="message">{{ message }}</li>
+          </ul>
+        </div>
         <div class="flex justify-end gap-3">
           <button
             type="button"
@@ -373,7 +392,7 @@ async function handleCreate() {
           </button>
           <button
             type="submit"
-            :disabled="isBusy || !canCreate"
+            :disabled="isBusy"
             class="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-50"
           >
             {{ isBusy ? 'Подождите…' : 'Создать ТТН' }}
