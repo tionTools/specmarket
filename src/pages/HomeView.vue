@@ -3993,6 +3993,33 @@ function openNewOrderDialog() {
   orderDialog.value?.showModal()
 }
 
+function buyerPhoneKey(order: Order) {
+  const digits = (order.phone ?? '').replace(/\D/g, '')
+  const phone = digits.replace(/^38(?=0\d{9}$)/, '')
+  return /^0[1-9]\d{8}$/.test(phone) ? phone : ''
+}
+
+const firstPurchaseByPhone = computed(() => {
+  const first = new Map<string, number>()
+  for (const order of orders.value) {
+    const phone = buyerPhoneKey(order)
+    if (!phone || !order.products.some((item) => getRemainingQuantity(item) > 0)) continue
+    const tracking = order.delivery.trackingNormalizedStatus?.trim().toLowerCase()
+    if (tracking === 'deleted' || tracking === 'cancelled' || isCancelledOrReturned(order)) continue
+    const tone = orderStatusTone(order)
+    if (tone === 'red') continue
+    if (tone !== 'orange' && tracking !== 'delivered') continue
+    const date = orderDateTime(order)
+    if (date < (first.get(phone) ?? Infinity)) first.set(phone, date)
+  }
+  return first
+})
+
+function isRepeatOrder(order: Order) {
+  const first = firstPurchaseByPhone.value.get(buyerPhoneKey(order))
+  return first !== undefined && first < orderDateTime(order)
+}
+
 function openRepeatOrderDialog(source: Order) {
   if (isGuest.value) return
   const draft = createOrderDraft()
@@ -7108,7 +7135,12 @@ function orderDateTime(order: Order) {
                   >
                   <button
                     v-if="!isGuest"
-                    class="grid size-8 shrink-0 place-items-center rounded-lg border border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50 hover:text-emerald-900"
+                    class="grid size-8 shrink-0 place-items-center rounded-lg border hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-900"
+                    :class="
+                      isRepeatOrder(order)
+                        ? 'border-orange-400 bg-orange-100 text-orange-800'
+                        : 'border-emerald-200 bg-white text-emerald-700'
+                    "
                     type="button"
                     title="Повторить заказ"
                     aria-label="Повторить заказ"
