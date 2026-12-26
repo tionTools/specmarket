@@ -871,9 +871,14 @@ function parseInputDate(value: string) {
 }
 
 function parseOrderDate(value: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return parseInputDate(value)
   const [day, month, year] = value.split('.').map(Number)
   if (!year || !month || !day) return null
   return new Date(year, month - 1, day)
+}
+
+function displayOrderDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatCustomDate(value) : value
 }
 
 function shiftDateByMonths(value: Date, months: number) {
@@ -3570,7 +3575,7 @@ function mapRemoteOrders(
         displayNumber: (row.order_label as string | null) ?? undefined,
         remoteId: row.id as string,
         externalId: (row.external_id as string | null) ?? undefined,
-        date: row.order_date as string,
+        date: displayOrderDate(row.order_date as string),
         time: (row.order_time as string | null) ?? undefined,
         customer: row.customer as string,
         phone: row.phone as string,
@@ -4236,6 +4241,7 @@ function updateDraftPlatform() {
 
 function normalizedOrderDraft() {
   const draft = cloneOrder(orderDraft.value)
+  draft.date = displayOrderDate(draft.date)
   draft.customer = draft.customer.trim()
   draft.phone = draft.phone.trim()
   draft.delivery.recipient = draft.delivery.recipient.trim() || draft.customer
@@ -5844,9 +5850,9 @@ function finishOrderCell(key: string, onCommit?: () => void) {
 }
 
 function orderDateTime(order: Order) {
-  const [day, month, year] = order.date.split('.').map(Number)
+  const date = parseOrderDate(order.date)
   const [hours, minutes] = (order.time ?? '00:00').split(':').map(Number)
-  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1, hours ?? 0, minutes ?? 0).getTime()
+  return date ? date.setHours(hours ?? 0, minutes ?? 0, 0, 0) : 0
 }
 </script>
 
@@ -8296,9 +8302,10 @@ function orderDateTime(order: Order) {
               <label class="text-sm font-medium text-slate-700">
                 Дата заказа
                 <input
-                  v-model="orderDraft.date"
+                  :value="/^\d{2}\.\d{2}\.\d{4}$/.test(orderDraft.date) ? orderDraft.date.split('.').reverse().join('-') : orderDraft.date"
                   class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-slate-900"
                   type="date"
+                  @input="orderDraft.date = ($event.target as HTMLInputElement).value"
                   @change="repriceOrderDraft"
                 />
               </label>

@@ -64,7 +64,9 @@ Deno.serve(async (req) => {
       }
     }
     for (const o of data) {
-      if (!/^\d{2}\.\d{2}\.2027$/.test(o.order_date)) continue;
+      const iso = /^(2027)-(\d{2})-(\d{2})$/.exec(o.order_date);
+      const orderDate = iso ? `${iso[3]}.${iso[2]}.${iso[1]}` : o.order_date;
+      if (!/^\d{2}\.\d{2}\.2027$/.test(orderDate)) continue;
       const d = o.delivery ?? {},
         t = String(d.trackingNormalizedStatus ?? "").trim().toLowerCase(),
         ttn = String(d.ttn ?? "").trim();
@@ -110,7 +112,7 @@ Deno.serve(async (req) => {
       const note = [methods[d.paymentMethod] || d.paymentMethod, ttn, number].filter(Boolean)
         .join(" ");
       const values = [
-        o.order_date,
+        orderDate,
         o.platform === "Эпицентр" ? "Эпик" : o.platform,
         (units ? left : all).join(", "),
         ...(units
@@ -129,7 +131,7 @@ Deno.serve(async (req) => {
         full: !units,
         actual: paid || !units ? actual : null,
         extra,
-        sort: o.order_date.slice(0, 2) + " " + (o.order_time || "00:00") + " " + number,
+        sort: orderDate.slice(0, 2) + " " + (o.order_time || "00:00") + " " + number,
       });
     }
 
