@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sheetQueue } from '@/features/orders/sheetQueue'
 import {
   computed,
   type ComputedRef,
@@ -2732,6 +2733,17 @@ function isOrderFullyReturned(order: Order) {
   )
 }
 
+const sheetSync = sheetQueue(async (ids, deleted) => {
+  if (!supabase || !user.value || isGuest.value) return { ok: false, paused: true }
+  const { data, error } = await supabase.functions.invoke('crm-sheet-export', { body: { ids, deleted } })
+  if (error) throw error
+  return data
+}, showSyncError)
+
+function queueSheetOrders(list: Order[]) {
+  if (user.value && !isGuest.value) sheetSync.enqueue(user.value.id, list)
+}
+
 async function saveAcceptedReturns(order: Order) {
   if (
     !supabase ||
@@ -2803,6 +2815,7 @@ async function saveAcceptedReturns(order: Order) {
   }
   void bankBalancesCard.value?.refreshDebt()
   returnEditorOrderId.value = null
+  queueSheetOrders([orderWithRegistryFinancialsRestored(order)])
   showSyncMessage(`Принятый возврат по заказу № ${order.id} сохранён.`)
 }
 
@@ -2825,7 +2838,10 @@ async function persistOrdersNow(savedOrders: Order[], localOrders = orders.value
     if (liveOrder) liveOrder.remoteId = saved.remoteId
     const cachedOrder = localOrders.find(matchesSavedOrder)
     if (cachedOrder) cachedOrder.remoteId = saved.remoteId
+    const snapshot = savedOrders.find(matchesSavedOrder)
+    if (snapshot) snapshot.remoteId = saved.remoteId
   }
+  queueSheetOrders(savedOrders)
   void bankBalancesCard.value?.refreshDebt()
   return localOrders
 }
@@ -2854,6 +2870,7 @@ async function signOut() {
   clearRemoteOrdersSessionCache()
   await supabase?.auth.signOut()
   user.value = null
+  sheetSync.stop()
   window.location.reload()
 }
 
@@ -3378,6 +3395,8 @@ function queueRemoteOrderRefresh(remoteId: string | undefined) {
 
 function removeRemoteOrder(remoteId: string | undefined) {
   if (!remoteId) return
+  const removed = orders.value.find((order) => order.remoteId === remoteId)
+  if (removed && user.value && !isGuest.value) sheetSync.remove(user.value.id, removed)
   orders.value = orders.value.filter((order) => order.remoteId !== remoteId)
   unregisterRemoteOrder(remoteId)
   reconcileLabelReminders()
@@ -3701,6 +3720,7 @@ async function refreshRemoteOrders(
   const applicableReturns = orderItemReturns.filter((row) => applicableIds.has(row.order_id))
   const refreshedOrders = mapRemoteOrders(applicableRows, applicableReturns)
   if (signal?.aborted) return false
+  queueSheetOrders(refreshedOrders)
   const refreshedIds = new Set(refreshedOrders.map((order) => order.remoteId))
   // The registry readback must never interpret an absent row as deletion.
   const missingInReadback = [...applicableIds].some((remoteId) => !refreshedIds.has(remoteId))
@@ -3838,6 +3858,7 @@ async function loadRemoteOrders() {
   const cached = readRemoteOrdersSessionCache(session.session.user.id)
   if (cached) {
     orders.value = cached.orders
+    queueSheetOrders(cached.orders)
     remoteOrderVersions.clear()
     for (const [remoteId, version] of Object.entries(cached.versions)) {
       remoteOrderVersions.set(remoteId, version)
@@ -3884,6 +3905,7 @@ async function loadRemoteOrders() {
     })),
   )
   orders.value = mapRemoteOrders(remoteOrders, orderItemReturns)
+  queueSheetOrders(orders.value)
   remoteOrderVersions.clear()
   for (const row of remoteOrders) remoteOrderVersions.set(String(row.id), String(row.updated_at))
   sortOrders()
@@ -3930,6 +3952,7 @@ onMounted(async () => {
 })
 
 onScopeDispose(() => {
+  sheetSync.stop()
   isAutomaticOrdersRefreshActive = false
   ordersRealtimeSubscribed.value = false
   startupCacheReconciliationPending = false
@@ -4583,13 +4606,14 @@ async function deleteOrder(order: Order) {
       .eq('order_id', order.remoteId)
     const { error: orderError } = itemsError
       ? { error: itemsError }
-      : await supabase.from('crm_orders').delete().eq('id', order.remoteId)
+      : await supabase.from('crm_orders').delete().eq('id', order.remoteId).select('id').single()
     if (orderError) {
       window.alert(`Не удалось удалить заказ: ${orderError.message}`)
       deletingOrderId.value = null
       return
     }
   }
+  if (user.value) sheetSync.remove(user.value.id, order)
   orders.value = orders.value.filter((item) => item.id !== order.id)
   window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
   persistRemoteOrdersSessionCache()
