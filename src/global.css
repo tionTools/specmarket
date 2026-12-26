@@ -104,3 +104,20 @@ body {
 :root[data-theme='dark'] .border-slate-300 {
   border-color: var(--border) !important;
 }
+
+/* Neutral text stays fully legible in both themes. */
+:root:not([data-theme='dark']) {
+  --text: #000;
+  --muted: #000;
+}
+:root[data-theme='dark'] {
+  --text: #fff;
+  --muted: #fff;
+}
+:root:not([data-theme='dark']) :is(.text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700, .text-slate-800, .text-slate-900, .text-slate-950) {
+  color: #000 !important;
+}
+:root:not([data-theme='dark']) :is(input, textarea)::placeholder {
+  color: #000 !important;
+  opacity: 1;
+}
