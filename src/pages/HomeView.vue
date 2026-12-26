@@ -2380,7 +2380,7 @@ const platformSummary = computed(() =>
         (order) => orderBusinessPlatform(order) === platform,
       ),
     ),
-  })),
+  })).filter((item) => item.count > 0),
 )
 
 function createProduct(): OrderProduct {
@@ -6613,7 +6613,7 @@ function orderDateTime(order: Order) {
         </div>
         <div
           v-if="isPlatformSummaryExpanded"
-          class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.25fr_1.2fr_1.1fr_0.68fr_0.68fr]"
+          class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]"
         >
           <article
             v-for="item in platformSummary"
