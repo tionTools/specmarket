@@ -1,4 +1,5 @@
 import type { Order } from './types'
+import { normalizeCurrencyDate } from '@/features/prices/currencyRates'
 type Ack = { ok: boolean; paused?: boolean; warning?: boolean }
 export function sheetQueue(
   send: (ids: string[], deleted: Record<string, string>) => Promise<Ack>,
@@ -72,7 +73,7 @@ export function sheetQueue(
       schedule(1500)
     }
     const changes = list
-      .filter((o) => o.remoteId && o.date.endsWith('.2027'))
+      .filter((o) => o.remoteId && normalizeCurrencyDate(o.date).startsWith('2027-'))
       .map((o) => ({
         id: o.remoteId!,
         data: JSON.stringify([
@@ -129,9 +130,10 @@ export function sheetQueue(
   return {
     enqueue,
     remove(uid: string, order: Order) {
-      if (!order.remoteId || !order.date.endsWith('.2027')) return
+      const date = normalizeCurrencyDate(order.date)
+      if (!order.remoteId || !date.startsWith('2027-')) return
       enqueue(uid, [])
-      const month = order.date.slice(3, 5)
+      const month = date.slice(5, 7)
       pending.set(order.remoteId, 'delete:' + month)
       schedule(1500)
       try {
