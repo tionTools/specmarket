@@ -4415,7 +4415,11 @@ function preserveManualDeliveryHistory(draft: Order, previousOrder: Order | null
 }
 
 async function saveOrderDraft() {
-  if (isGuest.value || isSavingOrderDraft.value) return
+  if (isGuest.value) {
+    orderDraftError.value = 'Для сохранения заказа войдите в учётную запись с правом редактирования.'
+    return
+  }
+  if (isSavingOrderDraft.value) return
   if (
     orderDraft.value.products.some((product) => (product.costUsd ?? 0) > 0) &&
     usdRateForOrderDate(orderDraft.value.date) <= 0
@@ -8520,7 +8524,8 @@ function orderDateTime(order: Order) {
             <button
               :disabled="isSavingOrderDraft"
               class="rounded-xl bg-emerald-700 px-6 py-3 font-semibold text-white hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60"
-              type="submit"
+              type="button"
+              @click="saveOrderDraft"
             >
               {{
                 isSavingOrderDraft
