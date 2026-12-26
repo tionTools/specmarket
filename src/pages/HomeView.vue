@@ -2821,7 +2821,11 @@ async function saveAcceptedReturns(order: Order) {
 
 async function persistOrdersNow(savedOrders: Order[], localOrders = orders.value) {
   if (isGuest.value) return null
-  window.localStorage.setItem(storageKey, JSON.stringify(localOrders))
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(localOrders))
+  } catch (error) {
+    console.warn('Не удалось обновить локальную копию заказов:', error)
+  }
   if (!supabase) return null
   const { data, error } = await supabase.functions.invoke('save-crm-orders', {
     method: 'POST',
@@ -4479,8 +4483,12 @@ async function saveOrderDraft() {
       const rollbackIndex = orders.value.indexOf(draft)
       if (rollbackIndex >= 0) orders.value.splice(rollbackIndex, 1)
     }
-    window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
     orderDraftError.value = error instanceof Error ? error.message : 'Не удалось сохранить заказ.'
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
+    } catch (storageError) {
+      console.warn('Не удалось обновить локальную копию заказов:', storageError)
+    }
   } finally {
     isSavingOrderDraft.value = false
   }
