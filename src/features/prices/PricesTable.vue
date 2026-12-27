@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, h, nextTick, onMounted, ref, watch } from 'vue'
+import { quote } from './profit'
+import { latestRates, saveSettings, type PriceSettings, type RateSource } from './profitData'
+import { reactive, computed, h, nextTick, onMounted, ref, watch } from 'vue'
 import { GripVertical, Link2, Plus, Search, Trash2, X } from '@lucide/vue'
 import {
   FlexRender,
@@ -19,6 +21,9 @@ import PlatformLogo from '@/components/ui/PlatformLogo.vue'
 type PriceField = 'usd' | 'costUah' | 'prom' | 'epic' | 'kastaOne' | 'kastaTwo' | 'kastaThree'
 
 const props = defineProps<{
+  config: PriceSettings
+  previous: number
+  showPricing: boolean
   items: PriceItem[]
   marketplaceEnabled: MarketplaceEnabled
   usdRate: number
@@ -31,6 +36,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  updated: [values: PriceSettings]
   startDragging: [id: number]
   moveItem: [id: number]
   insertItemAfter: [id: number]
@@ -93,30 +99,38 @@ const allColumns = [
     cell: ({ row }: { row: { original: PriceItem } }) => {
       const item = row.original
       const editing = props.editingCell === getCellKey(item, 'name')
-      return h('div', { class: 'flex w-[32rem] items-center gap-1.5' }, [
-        h(GripVertical, { class: 'cursor-grab text-slate-400', 'aria-label': 'Перетащить' }),
-        h('input', {
-          value: item.name,
-          readonly: !editing,
-          class: `catalog-cell-edit w-full cursor-text rounded-lg border px-2 py-1 font-semibold transition caret-slate-900 selection:bg-blue-200 selection:text-slate-950 focus:outline-none ${
-            editing
-              ? 'border-blue-400 bg-white'
-              : 'border-slate-200 bg-white hover:border-blue-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-200'
-          }`,
-          onBlur: (event: Event) => emit('finishEdit', item, 'name', event),
-          onKeydown: (event: KeyboardEvent) => {
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              emit('toggleNameEdit', item, event)
-            }
-          },
-        }),
-      ])
+      return h(
+        'div',
+        {
+          class: props.showPricing
+            ? 'flex w-[clamp(13rem,22vw,32rem)] items-center gap-1.5'
+            : 'flex w-[32rem] items-center gap-1.5',
+        },
+        [
+          h(GripVertical, { class: 'cursor-grab text-slate-400', 'aria-label': 'Перетащить' }),
+          h('input', {
+            value: item.name,
+            readonly: !editing,
+            class: `catalog-cell-edit w-full cursor-text rounded-lg border px-2 py-1 font-semibold transition caret-slate-900 selection:bg-blue-200 selection:text-slate-950 focus:outline-none ${
+              editing
+                ? 'border-blue-400 bg-white'
+                : 'border-slate-200 bg-white hover:border-blue-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-200'
+            }`,
+            onBlur: (event: Event) => emit('finishEdit', item, 'name', event),
+            onKeydown: (event: KeyboardEvent) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                emit('toggleNameEdit', item, event)
+              }
+            },
+          }),
+        ],
+      )
     },
   },
   {
     accessorKey: 'usd',
-    header: 'Цена, $',
+    header: 'Вход, $',
     cell: priceCell(
       'usd',
       'w-[3.75rem] rounded-lg border border-slate-200 px-1.5 py-1',
@@ -234,13 +248,188 @@ const columnPlatforms: Record<string, MarketplacePlatform> = {
 const columns = computed(() =>
   allColumns.filter((column) => {
     const columnId = 'accessorKey' in column ? column.accessorKey : column.id
+    if (props.showPricing && String(columnId).startsWith('kasta')) return false
     if (columnId === 'prom' || columnId === 'epic') return false
     const platform = columnPlatforms[String(columnId)]
     return !platform || props.marketplaceEnabled[platform]
   }),
 )
 
-const data = computed(() => props.items)
+const platform = ref<'prom' | 'epic'>('prom'),
+  only = ref(false),
+  busy = ref(false),
+  msg = ref(''),
+  loading = ref(true),
+  error = ref('')
+const sources = ref<Record<string, RateSource>>({})
+const fields = ['Минимальный заказ, ₴', 'Доставка, ₴', 'Эквайринг, %', 'Цель, %']
+const defaults = { prom: [100, 10, 1.7, 10], epic: [200, 35, 0, 10] }
+function parameters(k: 'prom' | 'epic') {
+  return defaults[k].map((v, i) => props.config[k + '.p' + i] ?? v)
+}
+const prefs = reactive({ prom: parameters('prom'), epic: parameters('epic') })
+const params = computed(() => prefs[platform.value])
+const valid = computed(() =>
+  params.value.every((x, i) => Number.isFinite(x) && x >= 0 && (i < 2 || x < 100)),
+)
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    sources.value = await latestRates()
+  } catch {
+    error.value = 'Не удалось получить роялти из заказов.'
+  } finally {
+    loading.value = false
+  }
+}
+onMounted(() =>
+  watch(
+    () => props.showPricing,
+    (enabled) => {
+      if (!enabled) return
+      prefs.prom = parameters('prom')
+      prefs.epic = parameters('epic')
+      void load()
+    },
+    { immediate: true },
+  ),
+)
+type Draft = { price: number | string; usd: boolean; pct: number | string; ship: number | string }
+const drafts = reactive<Record<string, Draft>>({})
+function initial(key: string): Draft {
+  const raw = props.config[key + '.price'],
+    usd = platform.value === 'prom' && props.config[key + '.usd'] === 1
+  return {
+    price: raw ?? '',
+    usd,
+    pct: (props.config[key + '.pct'] ?? -1) < 0 ? '' : props.config[key + '.pct']!,
+    ship: (props.config[key + '.ship'] ?? -1) < 0 ? '' : props.config[key + '.ship']!,
+  }
+}
+function fmt(n: number) {
+  return n.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+function calculate(item: PriceItem) {
+  const key = platform.value + '.' + item.remoteId,
+    base = initial(key),
+    d = drafts[key] ?? base,
+    source = sources.value[key]
+  const [min = 0, shipping = 0, fee = 0, target = 0] = params.value
+  function run(v: Draft, rate: number) {
+    const pct = v.pct === '' ? source?.pct : Number(v.pct),
+      ship = platform.value === 'prom' ? null : v.ship === '' ? shipping : Number(v.ship)
+    const cost = item.usd === null ? item.costUah : item.usd * rate
+    if (
+      !valid.value ||
+      pct == null ||
+      pct < 0 ||
+      pct >= 100 ||
+      cost == null ||
+      ((v.usd || item.usd !== null) && !rate)
+    )
+      return null
+    return quote(Number(v.price), v.usd ? rate : 1, cost, min, fee + pct, ship, target)
+  }
+  const a = run(d, props.usdRate),
+    first = d.price === '' ? run({ ...d, price: 0.01 }, props.usdRate) : null,
+    saved = run(base, props.usdRate),
+    before = props.config[key + '.baseline'] ?? run(base, props.previous)?.margin
+  const changed = JSON.stringify(d) !== JSON.stringify(base)
+  return {
+    item,
+    key,
+    d,
+    source,
+    initialPrice: first ? (first.suggested ?? (first.margin >= target ? 0.01 : null)) : null,
+    a,
+    changed,
+    old: changed ? saved?.margin : before,
+    below: !!a && a.margin + 1e-8 < target,
+  }
+}
+type Row = ReturnType<typeof calculate>
+function change(r: Row, patch: Partial<Draft>) {
+  drafts[r.key] = { ...r.d, ...patch }
+  msg.value = ''
+}
+function input(e: Event) {
+  const el = e.target as HTMLInputElement
+  return el.value === '' ? '' : Number(el.value.replace(',', '.'))
+}
+function convert(r: Row) {
+  const usd = !r.d.usd
+  change(r, {
+    usd,
+    price:
+      r.d.price === '' ? '' : +(+r.d.price * (usd ? 1 / props.usdRate : props.usdRate)).toFixed(2),
+  })
+}
+const all = computed(() =>
+  props.items.filter((i) => i.kind !== 'group' && i.remoteId).map(calculate),
+)
+
+const byId = computed(() => new Map(all.value.map((r) => [r.item.remoteId, r])))
+const profitHeaders = [
+  'Цена',
+  'Роялти, %',
+  'Дост. ₴',
+  'Шт. / чек',
+  'Прибыль ₴',
+  'Рентаб. было → стало',
+  'Для цели',
+  '',
+]
+async function store(values: PriceSettings, done?: () => Promise<void>) {
+  if (busy.value || props.guest) return
+  busy.value = true
+  msg.value = ''
+  try {
+    await saveSettings(values)
+    emit('updated', values)
+    await done?.()
+    msg.value = 'Сохранено в CRM'
+  } catch (e) {
+    msg.value = 'Проверьте сохранение. ' + String(e)
+  } finally {
+    busy.value = false
+  }
+}
+function saveParams() {
+  void store(Object.fromEntries(params.value.map((v, i) => [platform.value + '.p' + i, v])))
+}
+const dirty = computed(() => params.value.some((v, i) => v !== parameters(platform.value)[i]))
+function snapshot() {
+  const values: PriceSettings = {}
+  for (const r of all.value)
+    if (r.a && !r.changed) values[r.key + '.baseline'] = +r.a.margin.toFixed(6)
+  if (Object.keys(values).length) void store(values)
+}
+function apply(r: Row) {
+  if (!r.a || !r.changed || dirty.value) return
+  const d = r.d,
+    p = Number(d.price),
+    uah = d.usd ? Math.round(p * props.usdRate * 100 + 1e-8) / 100 : p
+  if (!window.confirm('Сохранить в прайсе CRM «' + r.item.name + '» за ' + fmt(uah) + ' ₴?')) return
+  const values: PriceSettings = {}
+  for (const field of ['pct', 'ship'] as const)
+    values[r.key + '.' + field] = d[field] === '' ? -1 : Number(d[field])
+  values[r.key + '.price'] = p
+  values[r.key + '.usd'] = Number(d.usd)
+  if (props.config[r.key + '.baseline'] == null) values[r.key + '.baseline'] = r.old ?? r.a.margin
+  void store(values, async () => {
+    delete drafts[r.key]
+  })
+}
+
+const data = computed(() =>
+  props.showPricing && only.value
+    ? props.items.filter((item) => {
+        const r = byId.value.get(item.remoteId)
+        return r?.below || r?.changed
+      })
+    : props.items,
+)
 const table = useTable({
   features,
   columns,
@@ -310,9 +499,62 @@ defineExpose({ focusSearch })
       </button>
     </div>
   </div>
-  <div class="overflow-visible">
+  <div class="profit" v-if="showPricing">
+    <div class="controls">
+      <button
+        v-for="k in ['prom', 'epic'] as const"
+        :key="k"
+        :class="{ active: platform === k }"
+        @click="platform = k"
+      >
+        {{ k === 'prom' ? 'Пром' : 'Эпицентр' }}
+      </button>
+      <label
+        ><input type="checkbox" v-model="only" /> Ниже цели ({{
+          all.filter((r) => r.below).length
+        }})</label
+      >
+      <button @click="load" :disabled="loading">
+        {{ loading ? 'Загрузка…' : 'Обновить роялти' }}
+      </button>
+    </div>
+    <details>
+      <summary class="cursor-pointer my-2">
+        Настройки расчёта · Минимальный заказ, ₴ {{ params[0] }} · Цель {{ params[3] }}%
+      </summary>
+      <fieldset :disabled="guest || busy" class="controls params">
+        <label v-for="(f, i) in fields" :key="f" v-show="i !== 1 || platform !== 'prom'"
+          >{{ f }}<input type="number" min="0" step="any" v-model.number="params[i]"
+        /></label>
+        <b v-if="platform === 'prom'">До 700 ₴ — 10 ₴ · от 700 ₴ — 30 ₴</b
+        ><button :disabled="!valid || !dirty" @click="saveParams">Сохранить настройки</button>
+        <button
+          :disabled="dirty || loading || !!error || all.some((r) => r.changed)"
+          @click="snapshot"
+        >
+          Запомнить для сравнения
+        </button>
+      </fieldset>
+      <p>
+        Курс {{ fmt(usdRate) }} ₴/$ · «Было» — сохранённая рентабельность или расчёт по предыдущему
+        курсу. При подборе цены показано сравнение с текущим прайсом.
+      </p>
+      <p>
+        Расчёт для одного вида товара. На Проме доставка зависит от чека. Очистите ручное роялти для
+        возврата к автоматическому. Цены на площадках не меняются.
+      </p>
+    </details>
+    <p role="status" v-if="error || msg || dirty" class="font-bold">
+      {{
+        error ||
+        msg ||
+        (valid ? 'Сохраните настройки перед применением цен.' : 'Проверьте значения настроек.')
+      }}
+    </p>
+  </div>
+  <div class="overflow-visible" :class="{ integrated: showPricing }">
     <table
-      class="catalog-table w-max border-collapse text-left text-sm"
+      class="catalog-table w-full border-collapse text-left text-sm"
       :class="{ 'pointer-events-none select-none opacity-75': guest }"
     >
       <thead
@@ -324,7 +566,7 @@ defineExpose({ focusSearch })
             :key="header.id"
             class="px-1 py-3"
             :class="{
-              'sticky left-0 z-30 min-w-[32rem] bg-slate-50 px-3 py-2': header.column.id === 'name',
+              'sticky left-0 z-30 bg-slate-50 px-3 py-2': header.column.id === 'name',
               'text-blue-700': header.column.id === 'prom',
               'text-emerald-700': header.column.id === 'epic',
               'w-[4.5rem] text-center text-orange-600': header.column.id.startsWith('kasta'),
@@ -334,6 +576,11 @@ defineExpose({ focusSearch })
           >
             <FlexRender v-if="!header.isPlaceholder" :header="header" />
           </th>
+          <template v-if="showPricing"
+            ><th v-for="(title, i) in profitHeaders" :key="i" class="text-right px-1">
+              {{ title }}
+            </th></template
+          >
         </tr>
       </thead>
       <tbody>
@@ -352,7 +599,9 @@ defineExpose({ focusSearch })
         >
           <td
             v-if="row.original.kind === 'group'"
-            :colspan="table.getVisibleLeafColumns().length"
+            :colspan="
+              table.getVisibleLeafColumns().length + (showPricing ? profitHeaders.length : 0)
+            "
             class="relative border-y-2 border-emerald-200 bg-emerald-50 px-3 py-2"
           >
             <div class="flex items-center gap-3">
@@ -410,6 +659,111 @@ defineExpose({ focusSearch })
                 <span class="sr-only">Добавить позицию ниже</span>
               </button>
             </td>
+            <template v-if="showPricing">
+              <template v-for="r in [byId.get(row.original.remoteId)]" :key="r?.key ?? row.id">
+                <template v-if="r">
+                  <td>
+                    <input
+                      aria-label="Цена"
+                      :disabled="busy || guest"
+                      type="number"
+                      step="0.01"
+                      :value="r.d.price"
+                      @input="change(r, { price: input($event) })"
+                    />
+                    <button
+                      v-if="platform === 'prom'"
+                      :disabled="busy || guest || !usdRate"
+                      @click="convert(r)"
+                      title="Переключить валюту"
+                    >
+                      {{ r.d.usd ? '$' : '₴' }}</button
+                    ><span v-else> ₴</span
+                    ><small v-if="r.d.usd">{{ fmt(+r.d.price * usdRate) }} ₴</small>
+                  </td>
+                  <td
+                    :title="
+                      r.source
+                        ? '№ ' + r.source.number + ' · ' + r.source.date
+                        : 'Нет привязанного заказа'
+                    "
+                  >
+                    <input
+                      type="number"
+                      step="any"
+                      aria-label="Роялти"
+                      :disabled="busy || guest"
+                      :value="r.d.pct"
+                      :placeholder="String(r.source?.pct ?? 'Укажите')"
+                      @input="change(r, { pct: input($event) })"
+                    /><small>{{
+                      r.d.pct !== '' ? 'Вручную' : r.source ? 'Авто' : 'Нет данных'
+                    }}</small>
+                  </td>
+                  <td v-if="platform === 'prom'">{{ r.a?.shipping ?? '—' }}</td>
+                  <td v-else>
+                    <input
+                      type="number"
+                      step="any"
+                      aria-label="Доставка"
+                      :disabled="busy || guest"
+                      :value="r.d.ship"
+                      :placeholder="String(params[1])"
+                      @input="change(r, { ship: input($event) })"
+                    />
+                  </td>
+                  <template v-if="r.a"
+                    ><td>
+                      {{ r.a.q }} шт.<small>{{ fmt(r.a.total) }} ₴</small>
+                    </td>
+                    <td>{{ fmt(r.a.profit) }}</td>
+                    <td>
+                      <small v-if="r.old != null">{{ fmt(r.old) }}% →</small
+                      ><b :class="r.a.profit < 0 ? 'loss' : r.below ? 'low' : 'good'"
+                        >{{ fmt(r.a.margin) }}%</b
+                      >
+                    </td>
+                    <td>
+                      <button
+                        v-if="r.a.suggested"
+                        :disabled="guest || busy"
+                        @click="change(r, { price: r.a.suggested })"
+                      >
+                        {{ fmt(r.a.suggested) }} {{ r.d.usd ? '$' : '₴' }}</button
+                      ><span v-else>{{ r.below ? 'Недостижима' : 'В норме' }}</span
+                      ><small v-if="r.a.suggested"
+                        >{{ r.a.next }} шт.
+                        {{ r.d.usd ? '· ' + fmt(r.a.suggested * usdRate) + ' ₴' : '' }}</small
+                      >
+                    </td></template
+                  >
+                  <td v-else colspan="4">
+                    <button
+                      v-if="r.initialPrice"
+                      :disabled="guest || busy"
+                      @click="change(r, { price: r.initialPrice })"
+                    >
+                      Подставить для цели · {{ fmt(r.initialPrice) }} {{ r.d.usd ? '$' : '₴' }}
+                    </button>
+                    <span v-else>Проверьте вход, цену и роялти</span>
+                  </td>
+                  <td>
+                    <template v-if="r.changed"
+                      ><button
+                        class="active"
+                        :disabled="guest || busy || dirty || !r.a || loading"
+                        @click="apply(r)"
+                      >
+                        Применить</button
+                      ><button :disabled="busy" @click="delete drafts[r.key]" title="Сбросить">
+                        ↶
+                      </button></template
+                    >
+                  </td>
+                </template>
+                <td v-else :colspan="profitHeaders.length">Сохранение…</td>
+              </template>
+            </template>
           </template>
         </tr>
       </tbody>
@@ -428,5 +782,96 @@ defineExpose({ focusSearch })
   outline: none;
   background-color: #fffbeb;
   box-shadow: 0 0 0 2px #fbbf24;
+}
+.integrated {
+  overflow: auto;
+  max-height: 72vh;
+}
+.integrated td:nth-child(n + 5),
+.integrated th:nth-child(n + 5) {
+  padding: 4px;
+  white-space: nowrap;
+  text-align: right;
+}
+.profit {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--text);
+}
+.profit,
+.integrated td:nth-child(n + 5) {
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .params {
+    margin: 12px 0;
+    background: var(--surface-raised);
+    padding: 12px;
+    border-radius: 10px;
+    align-items: end;
+  }
+  .params input,
+  small {
+    display: block;
+    margin-top: 3px;
+  }
+  button,
+  input {
+    border: 1px solid var(--border);
+    padding: 6px;
+    border-radius: 7px;
+    background: var(--surface);
+  }
+  button {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  button:hover {
+    border-color: #2563eb;
+  }
+  button:disabled {
+    opacity: 0.48;
+    cursor: default;
+  }
+  .active {
+    background: #1753ac;
+    color: white;
+  }
+  input[type='number'] {
+    width: 76px;
+    text-align: right;
+    appearance: textfield;
+  }
+  input::-webkit-inner-spin-button {
+    display: none;
+  }
+  .loss,
+  .low,
+  .good {
+    display: inline-block;
+    padding: 4px;
+    border-radius: 6px;
+  }
+  .loss {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+  .low {
+    background: #ffedd5;
+    color: #9a3412;
+  }
+  .good {
+    background: #dcfce7;
+    color: #166534;
+  }
+  p {
+    margin: 6px 0;
+  }
+  small {
+    font-size: 12px;
+  }
 }
 </style>
