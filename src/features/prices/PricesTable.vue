@@ -320,7 +320,7 @@ function calculate(item: PriceItem) {
   const [min = 0, shipping = 0, fee = 0, target = 0] = params.value
   function run(v: Draft, rate: number) {
     const pct = v.pct === '' ? source?.pct : Number(String(v.pct).replace(',', '.')),
-      ship = v.ship === '' ? (platform.value === 'prom' ? null : shipping) : Number(v.ship)
+      ship = v.ship === '' ? (platform.value === 'prom' ? null : shipping) : Number(String(v.ship).replace(',', '.'))
     const cost = item.usd === null ? item.costUah : item.usd * rate
     if (
       !valid.value ||
@@ -788,7 +788,7 @@ defineExpose({ focusSearch })
                       >
                     </td></template
                   >
-                  <td v-else colspan="3">
+                  <td v-else colspan="4">
                     <button
                       v-if="r.initialPrice"
                       :disabled="guest || busy"
@@ -942,7 +942,10 @@ defineExpose({ focusSearch })
 .integrated .price-pair {
   white-space: nowrap;
 }
+.integrated td input[aria-label='Доставка'],
 .integrated td input[aria-label='Роялти'] {
+  box-sizing: border-box;
+  max-width: 100%;
   min-width: 0;
   width: 100%;
   padding: 4px;
