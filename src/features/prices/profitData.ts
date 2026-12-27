@@ -57,7 +57,7 @@ export async function latestRates() {
       const stamp =
         date + ' ' + (o.order_time || '00:00') + ' ' + String(o.order_number).padStart(14, '0')
       if (!result[key] || result[key].stamp < stamp)
-        result[key] = { pct: +(+pct).toFixed(4), number: o.order_number, date: o.order_date, stamp }
+        result[key] = { pct: +(+pct).toFixed(2), number: o.order_number, date: o.order_date, stamp }
     }
     if (data.length < 500) return result
   }

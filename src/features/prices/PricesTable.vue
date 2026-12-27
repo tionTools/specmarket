@@ -303,7 +303,7 @@ function initial(key: string): Draft {
   return {
     price: raw ?? '',
     usd,
-    pct: (props.config[key + '.pct'] ?? -1) < 0 ? '' : props.config[key + '.pct']!,
+    pct: (props.config[key + '.pct'] ?? -1) < 0 ? '' : +props.config[key + '.pct']!.toFixed(2),
     ship: (props.config[key + '.ship'] ?? -1) < 0 ? '' : props.config[key + '.ship']!,
   }
 }
@@ -329,7 +329,15 @@ function calculate(item: PriceItem) {
       ((v.usd || item.usd !== null) && !rate)
     )
       return null
-    return quote(Number(String(v.price).replace(',', '.')), v.usd ? rate : 1, cost, min, fee + pct, ship, target)
+    return quote(
+      Number(String(v.price).replace(',', '.')),
+      v.usd ? rate : 1,
+      cost,
+      min,
+      fee + pct,
+      ship,
+      target,
+    )
   }
   const a = run(d, props.usdRate),
     first = d.price === '' ? run({ ...d, price: 0.01 }, props.usdRate) : null,
@@ -359,6 +367,16 @@ function input(e: Event) {
 }
 function decimal(e: Event) {
   return (e.target as HTMLInputElement).value
+}
+function roundRoyalty(r: Row, event: Event) {
+  const value = decimal(event)
+  if (value === '') return
+  const number = Number(value.replace(',', '.'))
+  if (!Number.isFinite(number)) return
+  const rounded = +number.toFixed(2)
+  const field = event.target as HTMLInputElement
+  field.value = String(rounded).replace('.', ',')
+  change(r, { pct: rounded })
 }
 function convertedPrice(r: Row, usd: boolean) {
   if (r.d.price === '' || !props.usdRate) return ''
@@ -418,7 +436,10 @@ function apply(r: Row) {
   if (!window.confirm('Сохранить в прайсе CRM «' + r.item.name + '» за ' + fmt(uah) + ' ₴?')) return
   const values: PriceSettings = {}
   for (const field of ['pct', 'ship'] as const)
-    values[r.key + '.' + field] = d[field] === '' ? -1 : Number(String(d[field]).replace(',', '.'))
+    values[r.key + '.' + field] =
+      d[field] === ''
+        ? -1
+        : +Number(String(d[field]).replace(',', '.')).toFixed(field === 'pct' ? 2 : 6)
   values[r.key + '.price'] = p
   values[r.key + '.usd'] = Number(d.usd)
   if (props.config[r.key + '.baseline'] == null) values[r.key + '.baseline'] = r.old ?? r.a.margin
@@ -480,7 +501,7 @@ defineExpose({ focusSearch })
 </script>
 
 <template>
-  <div class="border-b border-slate-200 p-4">
+  <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 p-4">
     <div class="relative w-full max-w-md">
       <Search
         class="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-500"
@@ -503,9 +524,7 @@ defineExpose({ focusSearch })
         <X class="size-4" aria-hidden="true" />
       </button>
     </div>
-  </div>
-  <div class="profit" v-if="showPricing">
-    <div class="controls">
+    <div class="controls" v-if="showPricing">
       <button
         v-for="k in ['prom', 'epic'] as const"
         :key="k"
@@ -523,6 +542,8 @@ defineExpose({ focusSearch })
         {{ loading ? 'Загрузка…' : 'Обновить роялти' }}
       </button>
     </div>
+  </div>
+  <div class="profit" v-if="showPricing">
     <details>
       <summary class="cursor-pointer my-2">
         Настройки расчёта · Минимальный заказ, ₴ {{ params[0] }} · Цель {{ params[3] }}%
@@ -669,9 +690,27 @@ defineExpose({ focusSearch })
                 <template v-if="r">
                   <td class="price-pair">
                     <template v-if="platform === 'prom'">
-                      <label>$ <input aria-label="Цена в долларах" type="text" inputmode="decimal" :disabled="busy || guest || !usdRate" :value="r.d.usd ? r.d.price : convertedPrice(r, true)" @input="changePrice(r, $event, true)" /></label>
+                      <label
+                        >$
+                        <input
+                          aria-label="Цена в долларах"
+                          type="text"
+                          inputmode="decimal"
+                          :disabled="busy || guest || !usdRate"
+                          :value="r.d.usd ? r.d.price : convertedPrice(r, true)"
+                          @input="changePrice(r, $event, true)"
+                      /></label>
                     </template>
-                    <label>₴ <input aria-label="Цена в гривнах" type="text" inputmode="decimal" :disabled="busy || guest" :value="r.d.usd ? convertedPrice(r, false) : r.d.price" @input="changePrice(r, $event, false)" /></label>
+                    <label
+                      >₴
+                      <input
+                        aria-label="Цена в гривнах"
+                        type="text"
+                        inputmode="decimal"
+                        :disabled="busy || guest"
+                        :value="r.d.usd ? convertedPrice(r, false) : r.d.price"
+                        @input="changePrice(r, $event, false)"
+                    /></label>
                   </td>
                   <td
                     :title="
@@ -688,6 +727,7 @@ defineExpose({ focusSearch })
                       :value="r.d.pct"
                       :placeholder="String(r.source?.pct ?? 'Укажите')"
                       @input="change(r, { pct: decimal($event) })"
+                      @blur="roundRoyalty(r, $event)"
                     />
                   </td>
                   <td v-if="platform === 'prom'">{{ r.a?.shipping ?? '—' }}</td>
