@@ -4538,8 +4538,12 @@ function handleOrderWorkspaceClick(order: Order, event: MouseEvent) {
   toggleOrder(order.id)
 }
 
+const failedComments = ref<Record<string, string>>({})
+const commentSaves = new Map<string, symbol>()
+
 function isInternalCommentVisible(order: Order) {
-  return commentEditorOrderId.value === order.id || Boolean(order.internalComment?.trim())
+  return commentEditorOrderId.value === order.id || Boolean(order.internalComment?.trim()) ||
+    failedComments.value[internalCommentKey(order)] !== undefined
 }
 
 function toggleInternalComment(order: Order) {
@@ -4558,7 +4562,7 @@ function internalCommentKey(order: Order) {
 function internalCommentValue(order: Order) {
   return editingInternalCommentOrderId.value === order.id
     ? (editingInternalCommentValue.value[internalCommentKey(order)] ?? '')
-    : (order.internalComment ?? '')
+    : (failedComments.value[internalCommentKey(order)] ?? order.internalComment ?? '')
 }
 
 function internalCommentRows(order: Order) {
@@ -4579,17 +4583,36 @@ async function toggleInternalCommentEdit(order: Order) {
   const key = internalCommentKey(order)
   if (editingInternalCommentOrderId.value !== order.id) {
     editingInternalCommentOrderId.value = order.id
-    editingInternalCommentValue.value[key] = order.internalComment ?? ''
+    editingInternalCommentValue.value[key] = failedComments.value[key] ?? order.internalComment ?? ''
     await nextTick()
     if (document.activeElement instanceof HTMLTextAreaElement) document.activeElement.select()
     return
   }
+  await commitInternalComment(order)
+}
+
+async function commitInternalComment(order: Order) {
+  if (isGuest.value || editingInternalCommentOrderId.value !== order.id) return
+  const key = internalCommentKey(order)
   const value = (editingInternalCommentValue.value[key] ?? '').trim()
-  order.internalComment = value || undefined
   editingInternalCommentOrderId.value = null
   delete editingInternalCommentValue.value[key]
-  persistOrders(order)
-  showSyncMessage('Комментарий к заказу сохранён.')
+  if (value === (order.internalComment ?? '') && failedComments.value[key] === undefined) return
+  const token = Symbol()
+  commentSaves.set(key, token)
+  order.internalComment = value || undefined
+  delete failedComments.value[key]
+  try {
+    if (!supabase || !user.value) throw new Error('Нет подключения к CRM')
+    await persistOrders(order)
+    if (commentSaves.get(key) === token) showSyncMessage('Комментарий к заказу сохранён.')
+  } catch {
+    if (commentSaves.get(key) !== token) return
+    failedComments.value[key] = value
+    showSyncError(`Заказ ${order.id}. Сохранение комментария не подтверждено. Повторите отправку.`)
+  } finally {
+    if (commentSaves.get(key) === token) commentSaves.delete(key)
+  }
 }
 
 async function deleteOrder(order: Order) {
@@ -7728,8 +7751,12 @@ function orderDateTime(order: Order) {
                   "
                   placeholder="Введите внутренний комментарий"
                   @input="updateInternalCommentDraft(order, $event)"
+                  @blur="commitInternalComment(order)"
                   @keydown.enter.prevent="toggleInternalCommentEdit(order)"
                 />
+                <span v-if="failedComments[internalCommentKey(order)] !== undefined" role="alert" class="text-rose-700">
+                  Сохранение не подтверждено. Нажмите Enter для редактирования и ещё раз для повторной отправки.
+                </span>
               </label>
             </section>
             <aside
