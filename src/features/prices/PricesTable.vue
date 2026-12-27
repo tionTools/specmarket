@@ -709,7 +709,7 @@ defineExpose({ focusSearch })
                   <td class="price-pair">
                     <template v-if="platform === 'prom' && r.item.usd !== null">
                       <label
-                        >$
+                        ><span>$</span>
                         <input
                           aria-label="Цена в долларах"
                           type="text"
@@ -722,7 +722,7 @@ defineExpose({ focusSearch })
                       /></label>
                     </template>
                     <label
-                      >₴
+                      ><span>₴</span>
                       <input
                         aria-label="Цена в гривнах"
                         type="text"
@@ -927,14 +927,20 @@ defineExpose({ focusSearch })
 .integrated .price-pair label {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 3px 4px;
+  background: white;
   width: calc(50% - 3px);
   margin: 0;
 }
 .integrated .price-pair input {
   min-width: 0;
   width: 100%;
-  padding: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
   text-align: right;
 }
 .integrated .price-pair {
