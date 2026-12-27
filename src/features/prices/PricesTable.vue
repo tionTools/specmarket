@@ -320,7 +320,7 @@ function calculate(item: PriceItem) {
   const [min = 0, shipping = 0, fee = 0, target = 0] = params.value
   function run(v: Draft, rate: number) {
     const pct = v.pct === '' ? source?.pct : Number(String(v.pct).replace(',', '.')),
-      ship = platform.value === 'prom' ? null : v.ship === '' ? shipping : Number(v.ship)
+      ship = v.ship === '' ? (platform.value === 'prom' ? null : shipping) : Number(v.ship)
     const cost = item.usd === null ? item.costUah : item.usd * rate
     if (
       !valid.value ||
@@ -362,10 +362,6 @@ type Row = ReturnType<typeof calculate>
 function change(r: Row, patch: Partial<Draft>) {
   drafts[r.key] = { ...r.d, ...patch }
   msg.value = ''
-}
-function input(e: Event) {
-  const el = e.target as HTMLInputElement
-  return el.value === '' ? '' : Number(el.value.replace(',', '.'))
 }
 function decimal(e: Event) {
   return (e.target as HTMLInputElement).value
@@ -753,16 +749,16 @@ defineExpose({ focusSearch })
                       @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                     />
                   </td>
-                  <td v-if="platform === 'prom'">{{ r.a?.shipping ?? '—' }}</td>
-                  <td v-else>
+                  <td>
                     <input
-                      type="number"
-                      step="any"
+                      type="text"
+                      inputmode="decimal"
                       aria-label="Доставка"
                       :disabled="busy || guest"
                       :value="r.d.ship"
-                      :placeholder="String(params[1])"
-                      @input="change(r, { ship: input($event) })"
+                      :placeholder="String(platform === 'prom' ? (r.a?.shipping ?? params[1]) : params[1])"
+                      title="Пустое поле использует доставку по умолчанию. Для отмены доставки введите 0."
+                      @input="change(r, { ship: decimal($event) })"
                       @blur="saveExtraOnBlur(r, 'ship')"
                       @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                     />
