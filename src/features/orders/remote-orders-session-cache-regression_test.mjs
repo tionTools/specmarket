@@ -501,9 +501,10 @@ assert.equal(
     queueRemoteOrderRefresh: () => {},
     writeRemoteOrdersSessionCache: (_userId, orders) => writes.push(structuredClone(orders)),
     storageKey: 'orders',
+    queueSheetOrders: () => {},
     window: {
       localStorage: {
-        setItem: () => {},
+        setItem: () => assert.fail('Remote orders must not be duplicated in localStorage'),
       },
     },
     supabase: {

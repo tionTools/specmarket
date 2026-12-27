@@ -200,7 +200,7 @@ watch(orderListPeriod, (period) => {
     yesterday.setDate(yesterday.getDate() - 1)
     orderListDate.value = inputDate(yesterday)
   }
-  window.localStorage.setItem(orderListPeriodStorageKey, period)
+  savePreference(orderListPeriodStorageKey, period)
 })
 const isComparingPreviousPeriod = ref(false)
 const isPlatformSummaryExpanded = ref(false)
@@ -439,7 +439,7 @@ const newOrderNotificationsEnabled = ref(
   window.localStorage.getItem(newOrderNotificationsStorageKey) !== 'false',
 )
 watch(newOrderNotificationsEnabled, (value) => {
-  window.localStorage.setItem(newOrderNotificationsStorageKey, String(value))
+  savePreference(newOrderNotificationsStorageKey, String(value))
 })
 let nextNewOrderToastId = 0
 let audioContext: AudioContext | undefined
@@ -594,12 +594,20 @@ async function setSpreadsheetOrderCopied(order: Order, copied: boolean) {
   }
 }
 
+function savePreference(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value)
+  } catch (error) {
+    console.warn('Настройка останется в памяти вкладки', key, error)
+  }
+}
+
 function persistNewOrderTracking() {
-  window.localStorage.setItem(
+  savePreference(
     knownRemoteOrderIdsStorageKey,
     JSON.stringify([...knownRemoteOrderIds]),
   )
-  window.localStorage.setItem(unopenedNewOrdersStorageKey, JSON.stringify(unopenedNewOrders.value))
+  savePreference(unopenedNewOrdersStorageKey, JSON.stringify(unopenedNewOrders.value))
 }
 
 function registerRemoteOrders(
@@ -687,7 +695,23 @@ const statusOptions: Record<Platform, string[]> = {
   Сайт: ['Новый', 'В дороге', 'Закрыт', 'Возврат'],
 }
 
-const storedOrders = window.localStorage.getItem(storageKey)
+function releaseOrderCache(confirmed: Order[]) {
+  try {
+    const raw = window.localStorage.getItem(storageKey)
+    if (!raw || !confirmed.length) return
+    const ids = new Set(confirmed.map(o => o.remoteId).filter(Boolean))
+    const numbers = new Set(confirmed.map(o => String(o.orderNumber ?? o.id)))
+    const legacy: Order[] = JSON.parse(raw)
+    if (!Array.isArray(legacy)) return
+    const unmatched = legacy.filter(o => o.remoteId ? !ids.has(o.remoteId) : !numbers.has(String(o.orderNumber ?? o.id)))
+    if (!unmatched.length) window.localStorage.removeItem(storageKey)
+    else if (unmatched.length < legacy.length) window.localStorage.setItem(storageKey, JSON.stringify(unmatched))
+  } catch (error) {
+    console.warn('Не удалось освободить кэш заказов', error)
+  }
+}
+
+const storedOrders = supabase ? null : window.localStorage.getItem(storageKey)
 const orders = ref<Order[]>(
   storedOrders
     ? (JSON.parse(storedOrders) as Order[]).map((order) => ({
@@ -701,7 +725,7 @@ const orders = ref<Order[]>(
               : order.delivery.recipientPhone || order.phone,
         },
       }))
-    : demoOrders,
+    : supabase ? [] : demoOrders,
 )
 
 const todayKey = () => new Intl.DateTimeFormat('uk-UA').format(new Date())
@@ -913,7 +937,7 @@ try {
   // Ignore damaged browser storage.
 }
 watch([orderListFrom, orderListTo, orderListDate], ([from, to, day]) => {
-  window.localStorage.setItem(orderListDatesStorageKey, JSON.stringify({ from, to, day }))
+  savePreference(orderListDatesStorageKey, JSON.stringify({ from, to, day }))
 })
 
 for (const field of ['orderListFrom', 'orderListTo'] as const) {
@@ -1983,7 +2007,8 @@ function currentPrintRegistry(generation: number) {
   return generation === printRegistryGeneration && printRegistryMode.value === 'draft'
 }
 
-function cachePrintOrders() {
+function cacheDemoOrders() {
+  if (supabase) return
   try {
     window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
   } catch (error) {
@@ -2022,7 +2047,7 @@ async function refreshPrintRegistry(includeNew: boolean, generation = printRegis
         return
       }
       for (const order of unchecked) order.delivery.printCheckedAt = printCheckedAt
-      cachePrintOrders()
+      cacheDemoOrders()
     }
     if (includeNew && currentPrintRegistry(generation)) {
       printRegistryOrderIds.value = selected.map((order) => order.id)
@@ -2223,7 +2248,7 @@ async function handlePrintCheckedChange(order: Order, checked: boolean) {
   const printCheckedAt = checked ? new Date().toISOString() : null
   if (!(await savePrintState([{ order, printCheckedAt }]))) return
   order.delivery.printCheckedAt = printCheckedAt ?? undefined
-  cachePrintOrders()
+  cacheDemoOrders()
 }
 
 async function handlePrintCheckAll(checked: boolean) {
@@ -2232,7 +2257,7 @@ async function handlePrintCheckAll(checked: boolean) {
   const printCheckedAt = checked ? new Date().toISOString() : null
   if (!(await savePrintState(registryOrders.map((order) => ({ order, printCheckedAt }))))) return
   for (const order of registryOrders) order.delivery.printCheckedAt = printCheckedAt ?? undefined
-  cachePrintOrders()
+  cacheDemoOrders()
 }
 
 async function markPrintRegistryPrinted() {
@@ -2242,7 +2267,7 @@ async function markPrintRegistryPrinted() {
   const printedAt = new Date().toISOString()
   if (!(await savePrintState(registryOrders.map((order) => ({ order, printedAt }))))) return
   for (const order of registryOrders) order.delivery.printedAt = printedAt
-  cachePrintOrders()
+  cacheDemoOrders()
   closePrintRegistry()
   showSyncMessage(`Распечатанными отмечено заказов: ${registryOrders.length}.`)
 }
@@ -2263,7 +2288,7 @@ async function restoreUncheckedPrintedOrders() {
     order.delivery.printCheckedAt = undefined
     order.delivery.printedAt = undefined
   }
-  cachePrintOrders()
+  cacheDemoOrders()
   showSyncMessage(`Возвращено в нераспечатанные: ${uncheckedOrders.length}.`)
 }
 
@@ -2272,7 +2297,7 @@ async function restorePrintedOrder(order: Order) {
   if (!(await savePrintState([{ order, printCheckedAt: null, printedAt: null }]))) return
   order.delivery.printCheckedAt = undefined
   order.delivery.printedAt = undefined
-  cachePrintOrders()
+  cacheDemoOrders()
 }
 
 function toggleCancellations() {
@@ -2834,12 +2859,10 @@ async function saveAcceptedReturns(order: Order) {
 
 async function persistOrdersNow(savedOrders: Order[], localOrders = orders.value) {
   if (isGuest.value) return null
-  try {
+  if (!supabase) {
     window.localStorage.setItem(storageKey, JSON.stringify(localOrders))
-  } catch (error) {
-    console.warn('Не удалось обновить локальную копию заказов:', error)
+    return null
   }
-  if (!supabase) return null
   const { data, error } = await supabase.functions.invoke('save-crm-orders', {
     method: 'POST',
     body: {
@@ -3140,7 +3163,7 @@ async function syncNewAllPlatforms() {
     }
   } catch (error) {
     showSyncError(
-      `Не удалось проверить настройки площадок: ${error instanceof Error ? error.message : String(error)}`,
+      `Не удалось обновить заказы площадок: ${error instanceof Error ? error.message : String(error)}`,
     )
   } finally {
     isSyncingAllPlatforms.value = false
@@ -3176,7 +3199,7 @@ async function syncFullAllPlatforms() {
     else showSyncMessage(summary)
   } catch (error) {
     showSyncError(
-      `Не удалось проверить настройки площадок: ${error instanceof Error ? error.message : String(error)}`,
+      `Не удалось обновить заказы площадок: ${error instanceof Error ? error.message : String(error)}`,
     )
   } finally {
     isSyncingAllPlatforms.value = false
@@ -3875,6 +3898,7 @@ async function loadRemoteOrders() {
   const cached = readRemoteOrdersSessionCache(session.session.user.id)
   if (cached) {
     orders.value = cached.orders
+    releaseOrderCache(cached.orders)
     queueSheetOrders(cached.orders)
     remoteOrderVersions.clear()
     for (const [remoteId, version] of Object.entries(cached.versions)) {
@@ -3914,6 +3938,8 @@ async function loadRemoteOrders() {
     persistRemoteOrdersSessionCache()
     return
   }
+  orders.value = mapRemoteOrders(remoteOrders, orderItemReturns)
+  releaseOrderCache(orders.value)
   registerRemoteOrders(
     remoteOrders.map((row) => ({
       remoteId: String(row.id),
@@ -3921,7 +3947,6 @@ async function loadRemoteOrders() {
       platform: row.platform as Platform,
     })),
   )
-  orders.value = mapRemoteOrders(remoteOrders, orderItemReturns)
   queueSheetOrders(orders.value)
   remoteOrderVersions.clear()
   for (const row of remoteOrders) remoteOrderVersions.set(String(row.id), String(row.updated_at))
@@ -4498,11 +4523,7 @@ async function saveOrderDraft() {
       if (rollbackIndex >= 0) orders.value.splice(rollbackIndex, 1)
     }
     orderDraftError.value = error instanceof Error ? error.message : 'Не удалось сохранить заказ.'
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
-    } catch (storageError) {
-      console.warn('Не удалось обновить локальную копию заказов:', storageError)
-    }
+    cacheDemoOrders()
   } finally {
     isSavingOrderDraft.value = false
   }
@@ -4664,7 +4685,7 @@ async function deleteOrder(order: Order) {
   }
   if (user.value) sheetSync.remove(user.value.id, order)
   orders.value = orders.value.filter((item) => item.id !== order.id)
-  window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
+  cacheDemoOrders()
   persistRemoteOrdersSessionCache()
   expandedOrderId.value = null
   deletingOrderId.value = null
@@ -5691,7 +5712,7 @@ async function sendOrderLabelEmail(file: File) {
   order.delivery.labelEmailSentTtn = String(data.ttn)
   order.delivery.labelEmailMessageId = data.messageId ? String(data.messageId) : undefined
   reconcileLabelReminders()
-  window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
+  cacheDemoOrders()
   clearLabelEmailInlineError(order.id)
   isSendingLabelEmail.value = false
   showSyncMessage(`Бирка отправлена на ${String(data.recipient)}.`)
