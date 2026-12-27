@@ -53,7 +53,7 @@ export function quote(
     q,
     total,
     shipping,
-    profit,
+    profit: profit / q,
     margin,
     suggested,
     next: suggested ? quantity(suggested) : null,
