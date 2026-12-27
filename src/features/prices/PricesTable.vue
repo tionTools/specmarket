@@ -428,12 +428,22 @@ function snapshot() {
     if (r.a && !r.changed) values[r.key + '.baseline'] = +r.a.margin.toFixed(6)
   if (Object.keys(values).length) void store(values)
 }
-function apply(r: Row) {
-  if (!r.a || !r.changed || dirty.value) return
+function savePriceOnBlur(r: Row) {
+  if (props.guest || busy.value) return
+  const current = calculate(r.item)
+  const price = Number(String(current.d.price).replace(',', '.'))
+  if (!current.changed || current.d.price === '' || !Number.isFinite(price) || price <= 0) return
+  void store({ [current.key + '.price']: price, [current.key + '.usd']: Number(current.d.usd) }, async () => {
+    const draft = drafts[current.key]
+    if (draft) drafts[current.key] = { ...draft, price, usd: current.d.usd }
+  })
+}
+function apply(r: Row, automatic = false) {
+  if (!r.a || !r.changed || dirty.value || busy.value) return
   const d = r.d,
     p = Number(String(d.price).replace(',', '.')),
     uah = d.usd ? Math.round(p * props.usdRate * 100 + 1e-8) / 100 : p
-  if (!window.confirm('Сохранить в прайсе CRM «' + r.item.name + '» за ' + fmt(uah) + ' ₴?')) return
+  if (!automatic && !window.confirm('Сохранить в прайсе CRM «' + r.item.name + '» за ' + fmt(uah) + ' ₴?')) return
   const values: PriceSettings = {}
   for (const field of ['pct', 'ship'] as const)
     values[r.key + '.' + field] =
@@ -699,6 +709,7 @@ defineExpose({ focusSearch })
                           :disabled="busy || guest || !usdRate"
                           :value="r.d.usd ? r.d.price : convertedPrice(r, true)"
                           @input="changePrice(r, $event, true)"
+                          @blur="savePriceOnBlur(r)"
                       /></label>
                     </template>
                     <label
@@ -710,6 +721,7 @@ defineExpose({ focusSearch })
                         :disabled="busy || guest"
                         :value="r.d.usd ? convertedPrice(r, false) : r.d.price"
                         @input="changePrice(r, $event, false)"
+                        @blur="savePriceOnBlur(r)"
                     /></label>
                   </td>
                   <td
