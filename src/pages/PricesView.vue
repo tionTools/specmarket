@@ -11,6 +11,8 @@ import {
   localDateKey,
   type CurrencyRateRow,
 } from '@/features/prices/currencyRates'
+import ProfitTable from '@/features/prices/ProfitTable.vue'
+import { settings, type PriceSettings } from '@/features/prices/profitData'
 import PricesTable from '@/features/prices/PricesTable.vue'
 import { supabase } from '@/lib/supabase'
 import {
@@ -856,6 +858,19 @@ function updatePrice(item: PriceItem, key: PriceField, event: Event) {
   item[key] = Number.isFinite(value) ? value : null
   save()
 }
+const pricing = ref(false)
+const pricingSettings = ref<PriceSettings | null>(null)
+const pricingError = ref('')
+const previousRate = computed(() => {
+ const date = localDateKey(today.value)
+ return Number(currencyRates.value.filter(r=>r.effective_from<=date && Number(r.rate)>0).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[1]?.rate??0)
+})
+async function openPricing(){
+ pricing.value=true
+ pricingError.value=''
+ if(pricingSettings.value)return
+ try{pricingSettings.value=await settings()}catch{pricingError.value='Не удалось загрузить настройки расчёта. Нажмите «Рентабельность» ещё раз.'}
+}
 </script>
 
 <template>
@@ -881,7 +896,7 @@ function updatePrice(item: PriceItem, key: PriceField, event: Event) {
             Цены и себестоимость
           </h1>
           <p class="mt-2 text-sm text-slate-500">
-            Перенесено из вкладки «Входящие цены». Изменения сохраняются только в этом браузере.
+            Входные цены и расчёт рентабельности по площадкам.
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
@@ -1045,6 +1060,14 @@ function updatePrice(item: PriceItem, key: PriceField, event: Event) {
           >
         </div>
         <p v-if="!isMarketplaceSettingsLoaded" class="px-4 py-6 text-sm text-slate-500">Загрузка настроек маркетплейсов…</p>
+        <div v-if="!linkMode && !manualSelectMode && user" class="flex gap-2 p-3">
+          <button class="rounded-lg border px-4 py-2" :class="!pricing && 'bg-emerald-700 text-white'" @click="pricing=false">Себестоимость</button>
+          <button class="rounded-lg border px-4 py-2" :class="pricing && 'bg-emerald-700 text-white'" @click="openPricing">Рентабельность</button>
+        </div>
+        <div v-if="pricing && !linkMode && !manualSelectMode">
+          <ProfitTable v-if="pricingSettings && !catalogLoadFailed" :items="items" :guest="isGuest" :config="pricingSettings" :rate="usdRate" :previous="previousRate" @updated="pricingSettings={...pricingSettings,...$event}" />
+          <p v-else class="p-3">{{pricingError || catalogSaveError || 'Загрузка настроек…'}}</p>
+        </div>
         <PricesTable
           v-else
           :marketplace-enabled="marketplaceEnabled"

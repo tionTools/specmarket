@@ -234,6 +234,7 @@ const columnPlatforms: Record<string, MarketplacePlatform> = {
 const columns = computed(() =>
   allColumns.filter((column) => {
     const columnId = 'accessorKey' in column ? column.accessorKey : column.id
+    if (columnId === 'prom' || columnId === 'epic') return false
     const platform = columnPlatforms[String(columnId)]
     return !platform || props.marketplaceEnabled[platform]
   }),
