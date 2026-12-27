@@ -2887,23 +2887,34 @@ async function persistOrdersNow(savedOrders: Order[], localOrders = orders.value
 }
 
 async function signIn() {
+  if (isSigningIn.value) return
   if (!supabase) {
     authError.value = 'Supabase не настроен.'
     return
   }
   isSigningIn.value = true
   authError.value = ''
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.value,
-    password: password.value,
-  })
-  isSigningIn.value = false
-  if (error) {
-    authError.value = error.message
-    return
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.value,
+      password: password.value,
+    })
+    if (error) {
+      authError.value = error.message
+      return
+    }
+    password.value = ''
+    user.value = data.user
+    await loadRemoteOrders()
+    initializeLabelReminders()
+    startAutomaticOrdersRefresh()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Не удалось войти в CRM.'
+    if (user.value) showSyncError(message)
+    else authError.value = message
+  } finally {
+    isSigningIn.value = false
   }
-  user.value = data.user
-  window.location.reload()
 }
 
 async function signOut() {
