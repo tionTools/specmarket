@@ -883,6 +883,52 @@ defineExpose({ focusSearch })
   font-size: 13px;
   color: var(--text);
 }
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.controls button {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--surface);
+  cursor: pointer;
+  font-weight: 600;
+}
+.controls button.active {
+  background: #1753ac;
+  color: white;
+}
+.controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.integrated .price-pair label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: calc(50% - 3px);
+  margin: 0;
+}
+.integrated .price-pair input {
+  min-width: 0;
+  width: 100%;
+  padding: 4px;
+  text-align: right;
+}
+.integrated .price-pair {
+  white-space: nowrap;
+}
+.integrated td input[aria-label='Роялти'] {
+  min-width: 0;
+  width: 100%;
+  padding: 4px;
+  text-align: right;
+}
 .profit,
 .integrated td:nth-child(n + 5) {
   .controls {
