@@ -329,7 +329,7 @@ function calculate(item: PriceItem) {
       ((v.usd || item.usd !== null) && !rate)
     )
       return null
-    return quote(Number(v.price), v.usd ? rate : 1, cost, min, fee + pct, ship, target)
+    return quote(Number(String(v.price).replace(',', '.')), v.usd ? rate : 1, cost, min, fee + pct, ship, target)
   }
   const a = run(d, props.usdRate),
     first = d.price === '' ? run({ ...d, price: 0.01 }, props.usdRate) : null,
@@ -360,13 +360,15 @@ function input(e: Event) {
 function decimal(e: Event) {
   return (e.target as HTMLInputElement).value
 }
-function convert(r: Row) {
-  const usd = !r.d.usd
-  change(r, {
-    usd,
-    price:
-      r.d.price === '' ? '' : +(+r.d.price * (usd ? 1 / props.usdRate : props.usdRate)).toFixed(2),
-  })
+function convertedPrice(r: Row, usd: boolean) {
+  if (r.d.price === '' || !props.usdRate) return ''
+  const value = Number(String(r.d.price).replace(',', '.'))
+  return Number.isFinite(value)
+    ? +(value * (r.d.usd === usd ? 1 : usd ? 1 / props.usdRate : props.usdRate)).toFixed(2)
+    : ''
+}
+function changePrice(r: Row, event: Event, usd: boolean) {
+  change(r, { price: decimal(event), usd })
 }
 const all = computed(() =>
   props.items.filter((i) => i.kind !== 'group' && i.remoteId).map(calculate),
@@ -374,7 +376,7 @@ const all = computed(() =>
 
 const byId = computed(() => new Map(all.value.map((r) => [r.item.remoteId, r])))
 const profitHeaders = [
-  'Цена',
+  'Цена $ / ₴',
   'Роялти, %',
   'Дост. ₴',
   'Шт. / чек',
@@ -411,7 +413,7 @@ function snapshot() {
 function apply(r: Row) {
   if (!r.a || !r.changed || dirty.value) return
   const d = r.d,
-    p = Number(d.price),
+    p = Number(String(d.price).replace(',', '.')),
     uah = d.usd ? Math.round(p * props.usdRate * 100 + 1e-8) / 100 : p
   if (!window.confirm('Сохранить в прайсе CRM «' + r.item.name + '» за ' + fmt(uah) + ' ₴?')) return
   const values: PriceSettings = {}
@@ -665,24 +667,11 @@ defineExpose({ focusSearch })
             <template v-if="showPricing">
               <template v-for="r in [byId.get(row.original.remoteId)]" :key="r?.key ?? row.id">
                 <template v-if="r">
-                  <td>
-                    <input
-                      aria-label="Цена"
-                      :disabled="busy || guest"
-                      type="number"
-                      step="0.01"
-                      :value="r.d.price"
-                      @input="change(r, { price: input($event) })"
-                    />
-                    <button
-                      v-if="platform === 'prom'"
-                      :disabled="busy || guest || !usdRate"
-                      @click="convert(r)"
-                      title="Переключить валюту"
-                    >
-                      {{ r.d.usd ? '$' : '₴' }}</button
-                    ><span v-else> ₴</span
-                    ><small v-if="r.d.usd">{{ fmt(+r.d.price * usdRate) }} ₴</small>
+                  <td class="price-pair">
+                    <template v-if="platform === 'prom'">
+                      <label>$ <input aria-label="Цена в долларах" type="text" inputmode="decimal" :disabled="busy || guest || !usdRate" :value="r.d.usd ? r.d.price : convertedPrice(r, true)" @input="changePrice(r, $event, true)" /></label>
+                    </template>
+                    <label>₴ <input aria-label="Цена в гривнах" type="text" inputmode="decimal" :disabled="busy || guest" :value="r.d.usd ? convertedPrice(r, false) : r.d.price" @input="changePrice(r, $event, false)" /></label>
                   </td>
                   <td
                     :title="
@@ -699,9 +688,7 @@ defineExpose({ focusSearch })
                       :value="r.d.pct"
                       :placeholder="String(r.source?.pct ?? 'Укажите')"
                       @input="change(r, { pct: decimal($event) })"
-                    /><small>{{
-                      r.d.pct !== '' ? 'Вручную' : r.source ? 'Авто' : 'Нет данных'
-                    }}</small>
+                    />
                   </td>
                   <td v-if="platform === 'prom'">{{ r.a?.shipping ?? '—' }}</td>
                   <td v-else>
@@ -792,12 +779,12 @@ defineExpose({ focusSearch })
 }
 .integrated td:nth-child(n + 5),
 .integrated th:nth-child(n + 5) {
-  padding: 4px;
+  padding: 2px 4px;
   white-space: nowrap;
   text-align: right;
 }
 .profit {
-  padding: 12px;
+  padding: 8px 12px;
   font-size: 13px;
   color: var(--text);
 }
@@ -847,6 +834,20 @@ defineExpose({ focusSearch })
     width: 76px;
     text-align: right;
     appearance: textfield;
+  }
+  input[aria-label='Роялти'] {
+    width: 68px;
+    text-align: right;
+  }
+  .price-pair label {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-right: 4px;
+  }
+  .price-pair input {
+    width: 76px;
+    text-align: right;
   }
   input::-webkit-inner-spin-button {
     display: none;

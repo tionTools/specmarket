@@ -17,7 +17,6 @@ import { supabase } from '@/lib/supabase'
 import {
   defaultMarketplaceEnabled,
   marketplaceEnabledFromRows,
-  marketplacePlatforms,
 } from '@/features/marketplaces/syncSettings'
 import {
   clearPriceLinkNavigationIntent,
@@ -101,9 +100,6 @@ const isGuest = computed(() => user.value?.email?.toLowerCase() === 'guest@gmail
 const marketplaceEnabled = ref(defaultMarketplaceEnabled())
 const isMarketplaceSettingsLoaded = ref(false)
 const marketplaceSettingsError = ref('')
-const pausedMarketplaces = computed(() =>
-  marketplacePlatforms.filter((platform) => !marketplaceEnabled.value[platform]),
-)
 
 type LinkPlatform = 'Пром' | 'Эпицентр' | 'Каста'
 const queryText = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -954,9 +950,6 @@ async function openPricing(){
       <p v-if="marketplaceSettingsError" class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
         {{ marketplaceSettingsError }}
         <button class="ml-2 font-semibold underline" type="button" @click="loadMarketplaceSettings">Повторить</button>
-      </p>
-      <p v-if="pausedMarketplaces.length" class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        Автообновление на паузе: {{ pausedMarketplaces.join(', ') }}. Колонки цен скрыты, значения сохранены; ручная синхронизация доступна.
       </p>
       <section
         v-if="!user"
