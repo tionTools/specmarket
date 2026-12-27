@@ -4564,12 +4564,6 @@ function isOrderExpanded(order: Order) {
   )
 }
 
-function handleOrderWorkspaceClick(order: Order, event: MouseEvent) {
-  const target = event.target as HTMLElement
-  if (target.closest('[data-order-card], button, input, select, textarea, a')) return
-  toggleOrder(order.id)
-}
-
 const failedComments = ref<Record<string, string>>({})
 const commentSaves = new Map<string, symbol>()
 
@@ -6912,8 +6906,8 @@ function orderDateTime(order: Order) {
             role="button"
             tabindex="0"
             @click="toggleOrder(order.id)"
-            @keydown.enter="toggleOrder(order.id)"
-            @keydown.space.prevent="toggleOrder(order.id)"
+            @keydown.enter.self="toggleOrder(order.id)"
+            @keydown.space.self.prevent="toggleOrder(order.id)"
           >
             <span
               ><span class="inline-flex items-center gap-1.5 whitespace-nowrap"
@@ -7089,7 +7083,6 @@ function orderDateTime(order: Order) {
           <div
             v-if="isOrderExpanded(order)"
             class="grid gap-5 bg-slate-200/80 p-5 lg:grid-cols-[minmax(0,1fr)_21rem]"
-            @click="handleOrderWorkspaceClick(order, $event)"
           >
             <section :class="{ 'pointer-events-none select-none opacity-75': isGuest }">
               <div class="flex flex-wrap items-center gap-3">
