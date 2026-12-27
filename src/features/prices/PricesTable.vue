@@ -826,7 +826,16 @@ defineExpose({ focusSearch })
 }
 .integrated {
   width: 100%;
-  overflow-x: hidden;
+  overflow: visible;
+}
+.catalog-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #f1f5f9;
+}
+.catalog-table thead th:first-child {
+  z-index: 30;
 }
 .integrated .catalog-table {
   width: 100%;
