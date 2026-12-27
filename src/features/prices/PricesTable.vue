@@ -823,7 +823,7 @@ defineExpose({ focusSearch })
 }
 .integrated th:first-child,
 .integrated td:first-child {
-  width: 25%;
+  width: 21%;
 }
 .integrated th:nth-child(2),
 .integrated td:nth-child(2) {
@@ -867,7 +867,13 @@ defineExpose({ focusSearch })
 }
 .integrated th:nth-child(12),
 .integrated td:nth-child(12) {
-  width: 3%;
+  width: 7%;
+}
+.integrated td:nth-child(12) button {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px;
+  white-space: nowrap;
 }
 .integrated td {
   overflow-wrap: anywhere;
