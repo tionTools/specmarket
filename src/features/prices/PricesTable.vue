@@ -297,11 +297,12 @@ onMounted(() =>
 )
 type Draft = { price: number | string; usd: boolean; pct: number | string; ship: number | string }
 const drafts = reactive<Record<string, Draft>>({})
-function initial(key: string): Draft {
+function initial(key: string, item: PriceItem): Draft {
   const raw = props.config[key + '.price'],
-    usd = platform.value === 'prom' && props.config[key + '.usd'] === 1
+    storedUsd = platform.value === 'prom' && props.config[key + '.usd'] === 1,
+    usd = storedUsd && item.usd !== null
   return {
-    price: raw ?? '',
+    price: raw == null ? '' : storedUsd && !usd ? +(raw * props.usdRate).toFixed(2) : raw,
     usd,
     pct: (props.config[key + '.pct'] ?? -1) < 0 ? '' : +props.config[key + '.pct']!.toFixed(2),
     ship: (props.config[key + '.ship'] ?? -1) < 0 ? '' : props.config[key + '.ship']!,
@@ -312,7 +313,7 @@ function fmt(n: number) {
 }
 function calculate(item: PriceItem) {
   const key = platform.value + '.' + item.remoteId,
-    base = initial(key),
+    base = initial(key, item),
     d = drafts[key] ?? base,
     source = sources.value[key]
   const [min = 0, shipping = 0, fee = 0, target = 0] = params.value
@@ -705,7 +706,7 @@ defineExpose({ focusSearch })
               <template v-for="r in [byId.get(row.original.remoteId)]" :key="r?.key ?? row.id">
                 <template v-if="r">
                   <td class="price-pair">
-                    <template v-if="platform === 'prom'">
+                    <template v-if="platform === 'prom' && r.item.usd !== null">
                       <label
                         >$
                         <input
