@@ -1983,6 +1983,14 @@ function currentPrintRegistry(generation: number) {
   return generation === printRegistryGeneration && printRegistryMode.value === 'draft'
 }
 
+function cachePrintOrders() {
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
+  } catch (error) {
+    console.warn('Не удалось обновить локальную копию реестра печати', error)
+  }
+}
+
 async function refreshPrintRegistry(includeNew: boolean, generation = printRegistryGeneration) {
   if (
     !supabase ||
@@ -2014,7 +2022,7 @@ async function refreshPrintRegistry(includeNew: boolean, generation = printRegis
         return
       }
       for (const order of unchecked) order.delivery.printCheckedAt = printCheckedAt
-      window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
+      cachePrintOrders()
     }
     if (includeNew && currentPrintRegistry(generation)) {
       printRegistryOrderIds.value = selected.map((order) => order.id)
@@ -2215,7 +2223,7 @@ async function handlePrintCheckedChange(order: Order, checked: boolean) {
   const printCheckedAt = checked ? new Date().toISOString() : null
   if (!(await savePrintState([{ order, printCheckedAt }]))) return
   order.delivery.printCheckedAt = printCheckedAt ?? undefined
-  window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
+  cachePrintOrders()
 }
 
 async function handlePrintCheckAll(checked: boolean) {
@@ -2224,7 +2232,7 @@ async function handlePrintCheckAll(checked: boolean) {
   const printCheckedAt = checked ? new Date().toISOString() : null
   if (!(await savePrintState(registryOrders.map((order) => ({ order, printCheckedAt }))))) return
   for (const order of registryOrders) order.delivery.printCheckedAt = printCheckedAt ?? undefined
-  window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
+  cachePrintOrders()
 }
 
 async function markPrintRegistryPrinted() {
@@ -2234,7 +2242,7 @@ async function markPrintRegistryPrinted() {
   const printedAt = new Date().toISOString()
   if (!(await savePrintState(registryOrders.map((order) => ({ order, printedAt }))))) return
   for (const order of registryOrders) order.delivery.printedAt = printedAt
-  window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
+  cachePrintOrders()
   closePrintRegistry()
   showSyncMessage(`Распечатанными отмечено заказов: ${registryOrders.length}.`)
 }
@@ -2255,7 +2263,7 @@ async function restoreUncheckedPrintedOrders() {
     order.delivery.printCheckedAt = undefined
     order.delivery.printedAt = undefined
   }
-  window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
+  cachePrintOrders()
   showSyncMessage(`Возвращено в нераспечатанные: ${uncheckedOrders.length}.`)
 }
 
@@ -2264,7 +2272,7 @@ async function restorePrintedOrder(order: Order) {
   if (!(await savePrintState([{ order, printCheckedAt: null, printedAt: null }]))) return
   order.delivery.printCheckedAt = undefined
   order.delivery.printedAt = undefined
-  window.localStorage.setItem(storageKey, JSON.stringify(orders.value))
+  cachePrintOrders()
 }
 
 function toggleCancellations() {
