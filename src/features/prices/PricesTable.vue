@@ -317,7 +317,7 @@ function calculate(item: PriceItem) {
     source = sources.value[key]
   const [min = 0, shipping = 0, fee = 0, target = 0] = params.value
   function run(v: Draft, rate: number) {
-    const pct = v.pct === '' ? source?.pct : Number(v.pct),
+    const pct = v.pct === '' ? source?.pct : Number(String(v.pct).replace(',', '.')),
       ship = platform.value === 'prom' ? null : v.ship === '' ? shipping : Number(v.ship)
     const cost = item.usd === null ? item.costUah : item.usd * rate
     if (
@@ -356,6 +356,9 @@ function change(r: Row, patch: Partial<Draft>) {
 function input(e: Event) {
   const el = e.target as HTMLInputElement
   return el.value === '' ? '' : Number(el.value.replace(',', '.'))
+}
+function decimal(e: Event) {
+  return (e.target as HTMLInputElement).value
 }
 function convert(r: Row) {
   const usd = !r.d.usd
@@ -413,7 +416,7 @@ function apply(r: Row) {
   if (!window.confirm('Сохранить в прайсе CRM «' + r.item.name + '» за ' + fmt(uah) + ' ₴?')) return
   const values: PriceSettings = {}
   for (const field of ['pct', 'ship'] as const)
-    values[r.key + '.' + field] = d[field] === '' ? -1 : Number(d[field])
+    values[r.key + '.' + field] = d[field] === '' ? -1 : Number(String(d[field]).replace(',', '.'))
   values[r.key + '.price'] = p
   values[r.key + '.usd'] = Number(d.usd)
   if (props.config[r.key + '.baseline'] == null) values[r.key + '.baseline'] = r.old ?? r.a.margin
@@ -689,13 +692,13 @@ defineExpose({ focusSearch })
                     "
                   >
                     <input
-                      type="number"
-                      step="any"
+                      type="text"
+                      inputmode="decimal"
                       aria-label="Роялти"
                       :disabled="busy || guest"
                       :value="r.d.pct"
                       :placeholder="String(r.source?.pct ?? 'Укажите')"
-                      @input="change(r, { pct: input($event) })"
+                      @input="change(r, { pct: decimal($event) })"
                     /><small>{{
                       r.d.pct !== '' ? 'Вручную' : r.source ? 'Авто' : 'Нет данных'
                     }}</small>
