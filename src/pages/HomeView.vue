@@ -5906,6 +5906,19 @@ function finishOrderCell(key: string, onCommit?: () => void) {
   flushDeferredRemoteOrder(order)
 }
 
+function trimProductSelection(event: MouseEvent) {
+  const selection = window.getSelection()
+  if (!selection || selection.rangeCount !== 1 || !(event.currentTarget instanceof Element)) return
+  const range = selection.getRangeAt(0)
+  const node = range.startContainer
+  if (node !== range.endContainer || !(node instanceof Text) || !event.currentTarget.contains(node)) return
+  const text = range.toString()
+  const word = text.trim()
+  if (!word || word === text || /\s/.test(word)) return
+  const start = range.startOffset + text.indexOf(word)
+  selection.setBaseAndExtent(node, start, node, start + word.length)
+}
+
 function orderDateTime(order: Order) {
   const date = parseOrderDate(order.date)
   const [hours, minutes] = (order.time ?? '00:00').split(':').map(Number)
@@ -6972,7 +6985,7 @@ function orderDateTime(order: Order) {
                 :alt="order.products[0]?.name ?? 'Товар'"
                 class="size-10 shrink-0 rounded-lg border border-slate-200 bg-white object-contain"
               /><span class="min-w-0"
-                ><span class="block truncate text-sm">{{
+                ><span class="block truncate text-sm" @dblclick="trimProductSelection">{{
                   order.products.map((product) => `${product.name} ×${product.quantity}`).join(', ')
                 }}</span
                 ><span
@@ -7275,7 +7288,7 @@ function orderDateTime(order: Order) {
                     :key="product.id"
                     class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"
                   >
-                    <span class="min-w-0 font-medium">{{ product.name }}</span>
+                    <span class="min-w-0 font-medium" @dblclick="trimProductSelection">{{ product.name }}</span>
                     <span class="flex items-center gap-2"
                       >Количество возвращено<input
                         v-model="returnDraftQuantities[productReturnKey(order, product)]"
@@ -7373,7 +7386,7 @@ function orderDateTime(order: Order) {
                   </div>
                   <div class="min-w-0 flex-1">
                     <div class="min-w-0">
-                      <strong class="block">{{ product.name }}</strong>
+                      <strong class="block" @dblclick="trimProductSelection">{{ product.name }}</strong>
                       <div
                         class="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-[2.5rem_5.75rem_2.75rem_3.4rem_3.6rem_3.2rem_3.8rem_8.25rem] sm:justify-end"
                       >
