@@ -103,7 +103,7 @@ const allColumns = [
         'div',
         {
           class: props.showPricing
-            ? 'flex w-[clamp(13rem,22vw,32rem)] items-center gap-1.5'
+            ? 'flex min-w-0 w-full items-center gap-1.5'
             : 'flex w-[32rem] items-center gap-1.5',
         },
         [
@@ -814,13 +814,68 @@ defineExpose({ focusSearch })
   box-shadow: 0 0 0 2px #fbbf24;
 }
 .integrated {
-  overflow: auto;
-  max-height: 72vh;
+  width: 100%;
+  overflow-x: hidden;
+}
+.integrated .catalog-table {
+  width: 100%;
+  table-layout: fixed;
+}
+.integrated th:first-child,
+.integrated td:first-child {
+  width: 25%;
+}
+.integrated th:nth-child(2),
+.integrated td:nth-child(2) {
+  width: 6%;
+}
+.integrated th:nth-child(3),
+.integrated td:nth-child(3) {
+  width: 7%;
+}
+.integrated th:nth-child(4),
+.integrated td:nth-child(4) {
+  width: 4%;
+}
+.integrated th:nth-child(5),
+.integrated td:nth-child(5) {
+  width: 14%;
+}
+.integrated th:nth-child(6),
+.integrated td:nth-child(6) {
+  width: 6%;
+}
+.integrated th:nth-child(7),
+.integrated td:nth-child(7) {
+  width: 5%;
+}
+.integrated th:nth-child(8),
+.integrated td:nth-child(8) {
+  width: 7%;
+}
+.integrated th:nth-child(9),
+.integrated td:nth-child(9) {
+  width: 7%;
+}
+.integrated th:nth-child(10),
+.integrated td:nth-child(10) {
+  width: 7%;
+}
+.integrated th:nth-child(11),
+.integrated td:nth-child(11) {
+  width: 9%;
+}
+.integrated th:nth-child(12),
+.integrated td:nth-child(12) {
+  width: 3%;
+}
+.integrated td {
+  overflow-wrap: anywhere;
 }
 .integrated td:nth-child(n + 5),
 .integrated th:nth-child(n + 5) {
   padding: 2px 4px;
-  white-space: nowrap;
+  white-space: normal;
   text-align: right;
 }
 .profit {
@@ -880,13 +935,13 @@ defineExpose({ focusSearch })
     text-align: right;
   }
   .price-pair label {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 3px;
     margin-right: 4px;
   }
   .price-pair input {
-    width: 76px;
+    width: min(100%, 7rem);
     text-align: right;
   }
   input::-webkit-inner-spin-button {
