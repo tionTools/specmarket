@@ -110,6 +110,7 @@ const allColumns = [
           h(GripVertical, { class: 'cursor-grab text-slate-400', 'aria-label': 'Перетащить' }),
           h('input', {
             value: item.name,
+            title: item.name,
             readonly: !editing,
             class: `catalog-cell-edit w-full cursor-text rounded-lg border px-2 py-1 font-semibold transition caret-slate-900 selection:bg-blue-200 selection:text-slate-950 focus:outline-none ${
               editing
