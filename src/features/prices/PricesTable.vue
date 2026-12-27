@@ -401,7 +401,6 @@ const profitHeaders = [
   'Прибыль / шт. ₴',
   'Рентаб. было → стало',
   'Для цели',
-  '',
 ]
 async function store(values: PriceSettings, done?: () => Promise<void>) {
   if (busy.value || props.guest) return
@@ -428,34 +427,41 @@ function snapshot() {
     if (r.a && !r.changed) values[r.key + '.baseline'] = +r.a.margin.toFixed(6)
   if (Object.keys(values).length) void store(values)
 }
+let pendingEdits = Promise.resolve()
+function saveEdit(values: PriceSettings) {
+  pendingEdits = pendingEdits.then(async () => {
+    try {
+      await saveSettings(values)
+      emit('updated', values)
+      msg.value = 'Сохранено в CRM'
+    } catch (error) {
+      msg.value = 'Не удалось сохранить. ' + String(error)
+    }
+  })
+}
 function savePriceOnBlur(r: Row) {
-  if (props.guest || busy.value) return
+  if (props.guest) return
   const current = calculate(r.item)
   const price = Number(String(current.d.price).replace(',', '.'))
   if (!current.changed || current.d.price === '' || !Number.isFinite(price) || price <= 0) return
-  void store({ [current.key + '.price']: price, [current.key + '.usd']: Number(current.d.usd) }, async () => {
-    const draft = drafts[current.key]
-    if (draft) drafts[current.key] = { ...draft, price, usd: current.d.usd }
-  })
+  saveEdit({ [current.key + '.price']: price, [current.key + '.usd']: Number(current.d.usd) })
 }
-function apply(r: Row, automatic = false) {
-  if (!r.a || !r.changed || dirty.value || busy.value) return
-  const d = r.d,
-    p = Number(String(d.price).replace(',', '.')),
-    uah = d.usd ? Math.round(p * props.usdRate * 100 + 1e-8) / 100 : p
-  if (!automatic && !window.confirm('Сохранить в прайсе CRM «' + r.item.name + '» за ' + fmt(uah) + ' ₴?')) return
-  const values: PriceSettings = {}
-  for (const field of ['pct', 'ship'] as const)
-    values[r.key + '.' + field] =
-      d[field] === ''
-        ? -1
-        : +Number(String(d[field]).replace(',', '.')).toFixed(field === 'pct' ? 2 : 6)
-  values[r.key + '.price'] = p
-  values[r.key + '.usd'] = Number(d.usd)
-  if (props.config[r.key + '.baseline'] == null) values[r.key + '.baseline'] = r.old ?? r.a.margin
-  void store(values, async () => {
-    delete drafts[r.key]
-  })
+function useSuggestedPrice(r: Row, price: number) {
+  change(r, { price })
+  saveEdit({ [r.key + '.price']: price, [r.key + '.usd']: Number(r.d.usd) })
+}
+function saveExtraOnBlur(r: Row, field: 'pct' | 'ship') {
+  if (props.guest) return
+  const current = calculate(r.item)
+  const raw = current.d[field]
+  const value = raw === '' ? -1 : Number(String(raw).replace(',', '.'))
+  if (!Number.isFinite(value) || value < -1 || (field === 'pct' && value >= 100)) return
+  const rounded = +value.toFixed(2)
+  const key = current.key + '.' + field
+  if ((props.config[key] ?? -1) === rounded) return
+  const draft = drafts[current.key]
+  if (draft) drafts[current.key] = { ...draft, [field]: rounded < 0 ? '' : rounded }
+  saveEdit({ [key]: rounded })
 }
 
 const data = computed(() =>
@@ -710,6 +716,7 @@ defineExpose({ focusSearch })
                           :value="r.d.usd ? r.d.price : convertedPrice(r, true)"
                           @input="changePrice(r, $event, true)"
                           @blur="savePriceOnBlur(r)"
+                          @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                       /></label>
                     </template>
                     <label
@@ -722,6 +729,7 @@ defineExpose({ focusSearch })
                         :value="r.d.usd ? convertedPrice(r, false) : r.d.price"
                         @input="changePrice(r, $event, false)"
                         @blur="savePriceOnBlur(r)"
+                        @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                     /></label>
                   </td>
                   <td
@@ -739,7 +747,8 @@ defineExpose({ focusSearch })
                       :value="r.d.pct"
                       :placeholder="String(r.source?.pct ?? 'Укажите')"
                       @input="change(r, { pct: decimal($event) })"
-                      @blur="roundRoyalty(r, $event)"
+                      @blur="(roundRoyalty(r, $event), saveExtraOnBlur(r, 'pct'))"
+                      @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                     />
                   </td>
                   <td v-if="platform === 'prom'">{{ r.a?.shipping ?? '—' }}</td>
@@ -752,6 +761,8 @@ defineExpose({ focusSearch })
                       :value="r.d.ship"
                       :placeholder="String(params[1])"
                       @input="change(r, { ship: input($event) })"
+                      @blur="saveExtraOnBlur(r, 'ship')"
+                      @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                     />
                   </td>
                   <template v-if="r.a"
@@ -769,7 +780,7 @@ defineExpose({ focusSearch })
                       <button
                         v-if="r.a.suggested"
                         :disabled="guest || busy"
-                        @click="change(r, { price: r.a.suggested })"
+                        @click="useSuggestedPrice(r, r.a.suggested)"
                       >
                         {{ fmt(r.a.suggested) }} {{ r.d.usd ? '$' : '₴' }}</button
                       ><span v-else>{{ r.below ? 'Недостижима' : 'В норме' }}</span
@@ -779,28 +790,15 @@ defineExpose({ focusSearch })
                       >
                     </td></template
                   >
-                  <td v-else colspan="4">
+                  <td v-else colspan="3">
                     <button
                       v-if="r.initialPrice"
                       :disabled="guest || busy"
-                      @click="change(r, { price: r.initialPrice })"
+                      @click="useSuggestedPrice(r, r.initialPrice)"
                     >
                       Подставить для цели · {{ fmt(r.initialPrice) }} {{ r.d.usd ? '$' : '₴' }}
                     </button>
                     <span v-else>Проверьте вход, цену и роялти</span>
-                  </td>
-                  <td>
-                    <template v-if="r.changed"
-                      ><button
-                        class="active"
-                        :disabled="guest || busy || dirty || !r.a || loading"
-                        @click="apply(r)"
-                      >
-                        Применить</button
-                      ><button :disabled="busy" @click="delete drafts[r.key]" title="Сбросить">
-                        ↶
-                      </button></template
-                    >
                   </td>
                 </template>
                 <td v-else :colspan="profitHeaders.length">Сохранение…</td>
@@ -876,16 +874,6 @@ defineExpose({ focusSearch })
 .integrated th:nth-child(11),
 .integrated td:nth-child(11) {
   width: 9%;
-}
-.integrated th:nth-child(12),
-.integrated td:nth-child(12) {
-  width: 7%;
-}
-.integrated td:nth-child(12) button {
-  display: inline-block;
-  max-width: 100%;
-  padding: 4px;
-  white-space: nowrap;
 }
 .integrated td {
   overflow-wrap: anywhere;
