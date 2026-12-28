@@ -54,6 +54,22 @@ const features = tableFeatures({
   columnVisibilityFeature,
 })
 
+function selectNameWord(event: MouseEvent) {
+  const field = event.currentTarget
+  if (
+    !(field instanceof HTMLInputElement) ||
+    field.selectionStart === null ||
+    field.selectionEnd === null
+  )
+    return
+  const start = field.selectionStart
+  const selected = field.value.slice(start, field.selectionEnd)
+  const word = selected.trim()
+  if (!word || word === selected || /\s/.test(word)) return
+  const offset = start + selected.indexOf(word)
+  field.setSelectionRange(offset, offset + word.length)
+}
+
 function formatPrice(value: number | null) {
   if (value === null) return ''
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace('.', ',')
@@ -107,10 +123,17 @@ const allColumns = [
             : 'flex w-[32rem] items-center gap-1.5',
         },
         [
-          h(GripVertical, { class: 'cursor-grab text-slate-400', 'aria-label': 'Перетащить' }),
+          h(
+            'span',
+            { draggable: true, class: 'cursor-grab shrink-0', 'aria-label': 'Перетащить' },
+            [h(GripVertical, { class: 'text-slate-400' })],
+          ),
           h('input', {
             value: item.name,
             title: item.name,
+            'data-copy-name': '',
+            onDblclick: selectNameWord,
+            onDragstart: (event: DragEvent) => event.stopPropagation(),
             readonly: !editing,
             class: `catalog-cell-edit w-full cursor-text rounded-lg border px-2 py-1 font-semibold transition caret-slate-900 selection:bg-blue-200 selection:text-slate-950 focus:outline-none ${
               editing
@@ -642,7 +665,6 @@ defineExpose({ focusSearch })
             'bg-emerald-50 ring-1 ring-inset ring-emerald-300':
               linkMode && row.original.remoteId === linkedPriceItemId,
           }"
-          draggable="true"
           @dragover.prevent
           @dragstart="emit('startDragging', row.original.id)"
           @drop="emit('moveItem', row.original.id)"
@@ -655,9 +677,14 @@ defineExpose({ focusSearch })
             class="relative border-y-2 border-emerald-200 bg-emerald-50 px-3 py-2"
           >
             <div class="flex items-center gap-3">
-              <GripVertical class="cursor-grab text-emerald-700" aria-label="Перетащить" />
+              <span draggable="true" class="cursor-grab" aria-label="Перетащить"
+                ><GripVertical class="text-emerald-700"
+              /></span>
               <input
                 :value="row.original.name"
+                data-copy-name
+                @dblclick="selectNameWord"
+                @dragstart.stop
                 :readonly="editingCell !== getCellKey(row.original, 'name')"
                 class="catalog-cell-edit w-full max-w-md rounded-lg border border-emerald-200 bg-white px-2 py-1 font-bold uppercase text-emerald-950"
                 @blur="emit('finishEdit', row.original, 'name', $event)"
@@ -823,6 +850,15 @@ defineExpose({ focusSearch })
 </template>
 
 <style scoped>
+.catalog-table input[data-copy-name] {
+  pointer-events: auto;
+  user-select: text;
+  min-width: 0;
+}
+:global(#app input[data-copy-name][readonly]:focus::selection) {
+  background: white;
+  color: #153b7e;
+}
 .catalog-cell-edit[readonly]:focus {
   outline: none;
   box-shadow: 0 0 0 2px #60a5fa;
