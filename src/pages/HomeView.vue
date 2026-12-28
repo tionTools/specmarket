@@ -4810,6 +4810,7 @@ function hasOnlinePaymentStatus(order: Order) {
 function orderPaymentState(order: Order): 'paid' | 'unpaid' | 'error' | null {
   if (!hasOnlinePaymentStatus(order)) return null
   const status = normalizePaymentStatus(order.delivery.paymentStatus)
+  if (order.platform === 'Эпицентр' && ['hold_set', 'hold_unset'].includes(status)) return 'paid'
   if (isPaidPaymentStatus(status)) return 'paid'
   if (/^(?:payment_error|failed|declined)$/.test(status) || /(?:помил|ошиб)/i.test(status)) {
     return 'error'
@@ -5157,7 +5158,7 @@ function isPromPaymentMethod(method?: string) {
 function isDeliveryPaymentPaid(order: Order) {
   const status = normalizePaymentStatus(order.delivery.paymentStatus)
   if (order.platform === 'Эпицентр' && hasOnlinePaymentStatus(order)) {
-    return status ? isPaidPaymentStatus(status) : isPaid(order)
+    return orderPaymentState(order) === 'paid'
   }
   if (
     /^(?:unpaid|not_paid|payment_error|failed|declined|pending|waiting_for_payment|wait_for_payment)$/.test(
@@ -7010,7 +7011,7 @@ function orderDateTime(order: Order) {
                   class="ml-2 mt-1 inline-flex items-center rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-700"
                   >{{ orderHeaderPaymentLabel(order) }}</span
                 ><span
-                  v-if="orderPaymentState(order) === 'paid'"
+                  v-else-if="orderPaymentState(order) === 'paid'"
                   class="ml-2 mt-1 inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-700"
                 >
                   <span
