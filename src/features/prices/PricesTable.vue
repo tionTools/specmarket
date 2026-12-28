@@ -425,7 +425,6 @@ const profitHeaders = [
   'Роялти, %',
   'Дост. ₴',
   'Шт. / чек',
-  'Прибыль / шт. ₴',
   'Рентаб. было → стало',
   'Для цели',
 ]
@@ -806,7 +805,6 @@ defineExpose({ focusSearch })
                     ><td>
                       {{ r.a.q }} шт.<small>{{ fmt(r.a.total) }} ₴</small>
                     </td>
-                    <td>{{ fmt(r.a.profit) }}</td>
                     <td>
                       <small v-if="r.old != null">{{ fmt(r.old) }}% →</small
                       ><b :class="r.a.profit < 0 ? 'loss' : r.below ? 'low' : 'good'"
@@ -827,7 +825,7 @@ defineExpose({ focusSearch })
                       >
                     </td></template
                   >
-                  <td v-else colspan="4">
+                  <td v-else colspan="3">
                     <button
                       v-if="r.initialPrice"
                       :disabled="guest || busy"
@@ -888,7 +886,7 @@ defineExpose({ focusSearch })
 }
 .integrated th:first-child,
 .integrated td:first-child {
-  width: 21%;
+  width: 28%;
 }
 .integrated th:nth-child(2),
 .integrated td:nth-child(2) {
@@ -924,10 +922,6 @@ defineExpose({ focusSearch })
 }
 .integrated th:nth-child(10),
 .integrated td:nth-child(10) {
-  width: 7%;
-}
-.integrated th:nth-child(11),
-.integrated td:nth-child(11) {
   width: 9%;
 }
 .integrated td {
