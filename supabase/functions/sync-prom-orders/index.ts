@@ -257,6 +257,27 @@ function findDeliveryTracking(value: unknown, depth = 0): string {
   return ''
 }
 
+function promShipment(order: RecordValue, previous: RecordValue) {
+  const rawDelivery = asRecord(pick(order, 'delivery', 'delivery_data'))
+    const incoming =
+      text(
+        pick(
+          order,
+          'delivery_declaration_number',
+          'delivery_declaration_id',
+          'declaration_number',
+          'tracking_number',
+        ),
+      ) ||
+      text(pick(rawDelivery, 'declaration_number', 'declaration_id', 'tracking_number', 'ttn')) ||
+      findDeliveryTracking(order)
+  const active = text(previous.ttn).trim()
+  const deleted = text(previous.trackingDeletedTtn)
+  const stale = !!deleted && deleted.replace(/\s/g, '') === incoming.replace(/\s/g, '')
+  const checkNova = !incoming.trim() && !!active && /nova|нова|новая/i.test(text(previous.carrier))
+  return { trackingNumber: stale ? active : incoming.trim() || active, checkNova }
+}
+
 function historyValues(value: unknown): string[] {
   return Array.isArray(value) ? value.map(text).filter(Boolean) : []
 }
@@ -1326,6 +1347,7 @@ Deno.serve(async (request) => {
   const itemsByOrder = new Map<string, RecordValue[]>()
   for (const item of existingItems ?? [])
     itemsByOrder.set(item.order_id, [...(itemsByOrder.get(item.order_id) ?? []), item])
+  let verifyNova = false
   const plans = new Map<string, { signature: string; sameItems: boolean; sameBuyer: boolean; reuse: (RecordValue | undefined)[] }>()
   for (const order of candidates) {
     const id = 'prom:' + text(order.id)
@@ -1349,7 +1371,7 @@ Deno.serve(async (request) => {
     const signature = [hashes.get(id), goodsHash, buyerHash, ...keys].join('|')
     plans.set(id, { signature, sameItems, sameBuyer: trusted && (exact || buyer === buyerHash), reuse })
     if (exact && sameItems && previousHash(id) === signature && candidates.length === 1) {
-      return Response.json({ok:true, received:1, created:0, updated:0, changedOrderIds:[], itemsProcessed:false}, {headers:corsHeaders})
+      return Response.json({ok:true, received:1, created:0, updated:0, changedOrderIds:[], itemsProcessed:false, verifyNova:promShipment(order, asRecord(existing?.delivery)).checkNova}, {headers:corsHeaders})
     }
   }
   const skipCatalog = !!requestedExternalId && [...plans.values()].every(plan => plan.sameItems)
@@ -1464,19 +1486,8 @@ Deno.serve(async (request) => {
         text(pick(order, 'payment_status', 'payment_state')),
     })
     const rawOrderStatus = text(order.status)
-    const marketplaceTrackingNumber =
-      text(
-        pick(
-          order,
-          'delivery_declaration_number',
-          'delivery_declaration_id',
-          'declaration_number',
-          'tracking_number',
-        ),
-      ) ||
-      text(pick(rawDelivery, 'declaration_number', 'declaration_id', 'tracking_number', 'ttn')) ||
-      findDeliveryTracking(order)
-    const trackingNumber = marketplaceTrackingNumber || text(previousDelivery.ttn)
+    const { trackingNumber, checkNova } = promShipment(order, previousDelivery)
+    if (requestedExternalId && checkNova) verifyNova = true
     const deliveryCarrier =
       readable(pick(order, 'delivery_option', 'delivery_service')) ||
       readable(pick(rawDelivery, 'service', 'provider', 'option')) ||
@@ -1614,6 +1625,7 @@ Deno.serve(async (request) => {
       delivery: {
         carrier: deliveryCarrier,
         ttn: trackingNumber,
+        trackingDeletedTtn: text(previousDelivery.trackingDeletedTtn) || undefined,
         recipient: resolvedRecipientName || customerName(order),
         recipientPhone,
         city: deliveryCity,
@@ -1949,6 +1961,7 @@ Deno.serve(async (request) => {
       skipped,
       skippedUnchanged: skipped,
       deletedSkipped,
+      verifyNova,
       itemsProcessed: !skipCatalog,
       changedOrderIds: [...new Set(changedOrderIds)],
     },

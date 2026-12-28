@@ -3344,6 +3344,14 @@ async function syncPromOrder(order: Order) {
       manual: orderSyncSnapshot(orderWithRegistryFinancialsRestored(order)),
     },
   })
+  let verificationFailed = false
+  if (!error && data?.ok && data.verifyNova && order.remoteId) {
+    const check = await supabase.functions.invoke('sync-delivery-tracking', {
+      method: 'POST',
+      body: { force: true, orderId: order.remoteId },
+    })
+    verificationFailed = !!check.error || !check.data?.ok || !check.data.checked || !!check.data.failed
+  }
   isSyncingProm.value = false
   if (data?.skipped) {
     showSyncError('Пром: сервер пропустил обновление заказа.')
@@ -3357,6 +3365,10 @@ async function syncPromOrder(order: Order) {
   if (order.remoteId) await refreshRemoteOrders([order.remoteId])
   if (data.itemsProcessed !== false) await refreshLinkedPriceProductKeys()
   reapplyRegistryPreview(isPromRegistryDraft.value, promRegistryEntries.value, applyPromRegistryPreview)
+  if (verificationFailed) {
+    showSyncError('Пром обновлён. Новая почта не подтвердила статус ТТН. Повторите синхронизацию.')
+    return
+  }
   showInlineActionNotice(`sync:${order.id}`, 'Синхронизировано')
 }
 
