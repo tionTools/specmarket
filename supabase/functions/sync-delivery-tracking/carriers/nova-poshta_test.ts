@@ -175,3 +175,21 @@ Deno.test('Nova confirmed delivered status records receipt timestamp', async () 
       'actual receipt must override estimated/recipient time')
   })
 })
+
+import { mergeTrackingDelivery, trackingChanged } from '../storage.ts'
+
+Deno.test('Nova contact changes alone update recipient, ignoring masked, unrelated and return contacts', async () => {
+  const ttn = '20450000000001'
+  const row = { Number: ttn, StatusCode: '4', RecipientFullName: 'Test Person', PhoneRecipient: '380671234567' }
+  await withNovaResponses([payload(row), payload([]), payload({ ...row, RecipientFullName: '***', PhoneRecipient: '38067***4567' }),
+    payload([]), payload({ ...row, Number: '20450000000002' }), payload([])], async () => {
+    const result = await novaStatus(ttn)
+    const merge = (r: typeof result) => mergeTrackingDelivery({ ttn, recipient: 'Original' }, r, '2026-12-01T00:00:00Z')
+    const saved = merge(result)
+    assert(saved.recipient === 'Test Person' && saved.recipientPhone === row.PhoneRecipient, 'contact missing')
+    assert(trackingChanged({ ...saved, recipient: 'Original' }, result), 'missed contact update')
+    assert(merge({ ...result, relation: 'return' }).recipient === 'Original', 'return contact leaked')
+    assert(merge(await novaStatus(ttn)).recipient === 'Original', 'masked name')
+    assert(merge(await novaStatus(ttn)).recipient === 'Original', 'wrong TTN')
+  })
+})

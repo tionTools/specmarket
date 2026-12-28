@@ -182,6 +182,12 @@ export async function novaStatus(ttn: string, redirectCircuit?: NovaRedirectCirc
 
   const source = text(shipment.Status)
   const base = readableStatus(source, text(shipment.StatusCode))
+  const phone = text(shipment.PhoneRecipient).replace(/[\s()+-]/g, '')
+  const name = [shipment.RecipientFullName, shipment.RecipientFullNameEW].map(text)
+    .find(value => /^[\p{L}\p{M}'’ʼ.\s-]+$/u.test(value) && /\p{L}{2}/u.test(value))
+  const recipientContact = normalizedTtn(shipment.Number) === activeTtn
+    ? { recipient: name, recipientPhone: /^(?:38)?0\d{9}$/.test(phone) ? phone : undefined }
+    : undefined
   const destination = novaDestination(shipment, base.normalizedStatus === 'returning')
   const eventAt = text(shipment.DateScan) || text(shipment.RecipientDateTime)
   const events = compactEvents([{
@@ -196,6 +202,7 @@ export async function novaStatus(ttn: string, redirectCircuit?: NovaRedirectCirc
     provider: 'nova_poshta_api',
     source: 'carrier_api',
     activeTtn,
+    recipientContact,
     relation,
     destination,
     relatedShipments,

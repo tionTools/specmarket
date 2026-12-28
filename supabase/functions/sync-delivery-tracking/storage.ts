@@ -290,7 +290,22 @@ export function sameShipment(left: JsonRecord, right: JsonRecord) {
   return shipmentValue(left.ttn) === shipmentValue(right.ttn) && carrierKind(left) === carrierKind(right)
 }
 
+function recipientPatch(delivery: JsonRecord, result: TrackingResult): JsonRecord {
+  const patch: JsonRecord = {}
+  if (!result.recipientContact || !result.activeTtn || result.provider !== 'nova_poshta_api' ||
+      resultIsReturnShipment(delivery, result) || ['returned', 'returning', 'deleted'].includes(result.normalizedStatus)) return patch
+  for (const [field, marker] of [['recipient', 'trackingRecipientTtn'], ['recipientPhone', 'trackingPhoneTtn']] as const) {
+    const value = result.recipientContact[field]
+    if (value && (delivery[field] !== value || delivery[marker] !== result.activeTtn)) {
+      patch[field] = value
+      patch[marker] = result.activeTtn
+    }
+  }
+  return patch
+}
+
 export function trackingChanged(delivery: JsonRecord, result: TrackingResult) {
+  if (Object.keys(recipientPatch(delivery, result)).length) return true
   if (result.provider === 'nova_poshta_api' && result.source === 'carrier_api' && result.normalizedStatus === 'deleted' && text(delivery.ttn) &&
     (!result.activeTtn || shipmentValue(result.activeTtn) === shipmentValue(delivery.ttn))) return true
   if (hasDuplicateHistoryTtn(delivery.shipmentHistory)) return true
@@ -320,7 +335,7 @@ export function mergeTrackingDelivery(
   changedAt: string,
   baselineSource: Extract<ShipmentSource, 'marketplace' | 'manual'> = 'marketplace',
 ) {
-  const nextDelivery: JsonRecord = { ...currentDelivery }
+  const nextDelivery: JsonRecord = { ...currentDelivery, ...recipientPatch(currentDelivery, result) }
   const oldTtn = text(currentDelivery.ttn)
   const oldAddress = currentAddress(currentDelivery)
   const activeTtn = text(result.activeTtn) || oldTtn

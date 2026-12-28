@@ -157,6 +157,11 @@ function preserveTracking(
     if (readableText(delivery.trackingDestinationCity)) preserved.city = delivery.city
     if (readableText(delivery.trackingDestinationAddress)) preserved.address = delivery.address
   }
+  const currentTtn = String(delivery.ttn ?? '').replace(/\s/g, '')
+  if (currentTtn && currentTtn === delivery.trackingRecipientTtn && delivery.recipient)
+    preserved.recipient = delivery.recipient
+  if (currentTtn && currentTtn === delivery.trackingPhoneTtn && delivery.recipientPhone)
+    preserved.recipientPhone = delivery.recipientPhone
   return preserved
 }
 

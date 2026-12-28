@@ -34,6 +34,7 @@ export type TrackingResult = {
   provider?: string
   source?: Extract<ShipmentSource, 'carrier_api' | 'public_tracking'>
   destination?: TrackingDestination
+  recipientContact?: { recipient?: string; recipientPhone?: string }
   activeTtn?: string
   relation?: Exclude<ShipmentRelation, 'original'>
   relatedShipments?: RelatedShipment[]
