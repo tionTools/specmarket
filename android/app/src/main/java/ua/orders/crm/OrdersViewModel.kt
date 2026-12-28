@@ -480,7 +480,7 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun confirmPickupSent(row: PickupQueueRow, stage: PickupReminderStage, channel: String) {
+    fun confirmPickupSent(row: PickupQueueRow, stage: PickupReminderStage) {
         if (pickupBusy || email == null) return
         if (pickupQueue.firstOrNull { it.orderId == row.orderId && it.ttn == row.ttn }?.activeStage() != stage ||
             row.deadline.isNullOrBlank()) {
@@ -491,16 +491,16 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             var confirmed = false
             try {
-                repository.confirmPickupReminder(row.orderId, row.ttn, row.deadline, stage, channel)
+                repository.confirmPickupReminder(row.orderId, row.ttn, row.deadline, stage)
                 confirmed = true
                 // The server has accepted the confirmation. Never leave a due badge
                 // while the follow-up fetch is pending or another device is offline.
                 pickupQueue = pickupQueue.map {
                     if (it.orderId != row.orderId || it.ttn != row.ttn) it
                     else if (stage == PickupReminderStage.FIRST)
-                        it.copy(firstSentAt = java.time.Instant.now().toString(), firstChannel = channel,
+                        it.copy(firstSentAt = java.time.Instant.now().toString(), firstChannel = null,
                             category = "informational", stage = null)
-                    else it.copy(lastSentAt = java.time.Instant.now().toString(), lastChannel = channel,
+                    else it.copy(lastSentAt = java.time.Instant.now().toString(), lastChannel = null,
                         category = "informational", stage = null)
                 }
                 message = "Отправка отмечена."
@@ -514,7 +514,7 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun confirmPickupManualSent(row: PickupQueueRow, channel: String) {
+    fun confirmPickupManualSent(row: PickupQueueRow) {
         if (pickupBusy || email == null) return
         if (pickupQueue.none { it.orderId == row.orderId && it.ttn == row.ttn && it.category == "informational" }) {
             message = "Данные изменились. Обновите список."
@@ -524,7 +524,7 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             var confirmed = false
             try {
-                repository.confirmManualPickupReminder(row.orderId, row.ttn, channel)
+                repository.confirmManualPickupReminder(row.orderId, row.ttn)
                 confirmed = true
                 message = "Ручная отправка сохранена в общем журнале."
             } catch (cancel: CancellationException) { throw cancel }

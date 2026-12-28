@@ -49,8 +49,8 @@ class PickupReminderPreviewActivity : ComponentActivity() {
                             error = null,
                             onRefresh = {},
                             onSaveDeadline = { _, _ -> },
-                            onConfirmSent = { _, _, _ -> },
-                            onConfirmManualSent = { _, _ -> },
+                            onConfirmSent = { _, _ -> },
+                            onConfirmManualSent = { _ -> },
                         )
                     } else {
                         Text("Пример обычного списка заказов")

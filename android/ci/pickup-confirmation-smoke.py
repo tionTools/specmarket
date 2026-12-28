@@ -89,9 +89,9 @@ Path("validation/036-after-manual.xml").write_text(ET.tostring(dump, encoding="u
 print("UI_AFTER_CLICK:", [(n.attrib.get("text"), n.attrib.get("content-desc"))
     for n in dump.iter("node") if n.attrib.get("text") or n.attrib.get("content-desc")][-30:], flush=True)
 assert_visible("Сообщение отправлено?")
-assert_visible("Где отправлено?")
-assert_visible("Viber")
-assert_visible("Telegram")
+assert_visible("Да, отправлено")
+if match(hierarchy(), "Где отправлено?") is not None:
+    raise AssertionError("Unexpected messenger selection")
 click("Нет")
 assert_visible("Отметить отправленным")
 print("PASS: manual confirmation dialog and safe decline, no RPC or push triggered")

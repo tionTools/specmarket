@@ -147,12 +147,12 @@ class OrdersRepository {
         }.decodeList<PickupManualLog>()
 
     /** Backend companion RPC to be added before distributing manual reminders. */
-    suspend fun confirmManualPickupReminder(orderId: String, ttn: String, channel: String) {
+    suspend fun confirmManualPickupReminder(orderId: String, ttn: String) {
         check(client.auth.currentSessionOrNull() != null)
         client.postgrest.rpc("crm_confirm_pickup_reminder_manual", buildJsonObject {
             put("p_order_id", orderId)
             put("p_ttn", ttn)
-            put("p_channel", channel)
+            put("p_channel", kotlinx.serialization.json.JsonNull)
         })
     }
 
@@ -171,7 +171,7 @@ class OrdersRepository {
     }
 
     suspend fun confirmPickupReminder(
-        orderId: String, ttn: String, deadline: String, stage: PickupReminderStage, channel: String
+        orderId: String, ttn: String, deadline: String, stage: PickupReminderStage
     ) {
         check(client.auth.currentSessionOrNull() != null)
         client.postgrest.rpc("crm_confirm_pickup_reminder", buildJsonObject {
@@ -179,7 +179,7 @@ class OrdersRepository {
             put("p_ttn", ttn)
             put("p_deadline", deadline)
             put("p_stage", stage.databaseValue)
-            put("p_channel", channel)
+            put("p_channel", kotlinx.serialization.json.JsonNull)
         })
     }
 

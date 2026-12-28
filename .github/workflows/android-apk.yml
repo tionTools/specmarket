@@ -2,7 +2,7 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, codex/android-reminders-054]
     paths:
       - 'android/**'
       - 'supabase/functions/sync-prom-orders/**'

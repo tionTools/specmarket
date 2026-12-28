@@ -36,8 +36,8 @@ internal fun PickupReminderContent(
     error: String?,
     onRefresh: () -> Unit,
     onSaveDeadline: (Order, String) -> Unit,
-    onConfirmSent: (PickupQueueRow, PickupReminderStage, String) -> Unit,
-    onConfirmManualSent: (PickupQueueRow, String) -> Unit,
+    onConfirmSent: (PickupQueueRow, PickupReminderStage) -> Unit,
+    onConfirmManualSent: (PickupQueueRow) -> Unit,
     searchQuery: String = "",
 ) {
     val byId = remember(orders, queue) {
@@ -60,18 +60,15 @@ internal fun PickupReminderContent(
     var pendingId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingTtn by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingStage by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingChannel by rememberSaveable { mutableStateOf<String?>(null) }
     fun clear() {
         pendingId = null
         pendingTtn = null
         pendingStage = null
-        pendingChannel = null
     }
-    fun beginSend(row: PickupQueueRow, stage: PickupReminderStage?, channel: String?) {
+    fun beginSend(row: PickupQueueRow, stage: PickupReminderStage?) {
         pendingId = row.orderId
         pendingTtn = row.ttn
         pendingStage = stage?.databaseValue ?: "manual"
-        pendingChannel = channel
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -155,21 +152,12 @@ internal fun PickupReminderContent(
             title = { Text("Сообщение отправлено?") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Подтверждайте только после фактической отправки клиенту.")
-                Text("Где отправлено?")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("viber" to "Viber", "telegram" to "Telegram").forEach { (channel, title) ->
-                        FilterChip(selected = pendingChannel == channel, onClick = {
-                            pendingChannel = channel
-                        }, label = { Text(title) })
-                    }
-                }
             } },
             confirmButton = { Button(onClick = {
-                val channel = pendingChannel ?: return@Button
-                if (stage == null) onConfirmManualSent(current, channel)
-                else onConfirmSent(current, stage, channel)
+                if (stage == null) onConfirmManualSent(current)
+                else onConfirmSent(current, stage)
                 clear()
-            }, enabled = !busy && pendingChannel != null &&
+            }, enabled = !busy &&
                 (stage == null || current.activeStage() == stage)) { Text("Да, отправлено") } },
             dismissButton = { TextButton(onClick = ::clear) { Text("Нет") } },
         )
@@ -184,7 +172,7 @@ private fun PickupReminderCard(
     messengersEnabled: Boolean,
     manualLog: PickupManualLog?,
     onEdit: (Order) -> Unit,
-    onAskSent: (PickupQueueRow, PickupReminderStage?, String?) -> Unit,
+    onAskSent: (PickupQueueRow, PickupReminderStage?) -> Unit,
 ) {
     val context = LocalContext.current
     val stage = row.activeStage()
@@ -368,8 +356,7 @@ private fun PickupReminderCard(
                         .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
                 }.getOrDefault(manualLog.acknowledgedAt)
                 Text(
-                    "Последнее ручное напоминание: " + clock + " · " +
-                        manualLog.channel.orEmpty(),
+                    "Последнее ручное напоминание: " + clock + manualLog.channel?.let { " · $it" }.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -425,7 +412,6 @@ private fun PickupReminderCard(
                                 val draft = if (stage == null || row.deadline.isNullOrBlank())
                                     order.pickupManualReminderText()
                                 else order.pickupReminderText(stage, row.deadline)
-                                onAskSent(row, stage, channel)
                                 if (!openPickupDraft(context, phone.orEmpty(), channel, draft))
                                     Toast.makeText(context, "Текст скопирован, чат можно открыть вручную.",
                                         Toast.LENGTH_LONG).show()
@@ -443,7 +429,7 @@ private fun PickupReminderCard(
                     }
                 }
             }
-            TextButton(onClick = { onAskSent(row, stage, null) }, enabled = !busy && order != null) {
+            TextButton(onClick = { onAskSent(row, stage) }, enabled = !busy && order != null) {
                 Text(if (stage == null) "Отметить ручную отправку" else "Отметить отправленным")
             }
         }
