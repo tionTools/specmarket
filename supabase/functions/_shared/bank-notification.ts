@@ -83,7 +83,7 @@ export async function sendBankPaymentEmail(
   const balance = notification.balance === null ? '—' : `${money(notification.balance)} грн`
   const description = text(notification.description) || text(notification.payer) || '—'
   const comment = text(notification.comment) || '—'
-  const subject = `💰 ${label} Нове надходження: ${amount}`
+  const subject = `💰 ${amount} · ${label} · Нове надходження`
   const lines = [
     `Дата: ${kyivDateTime(notification.occurredAt)}`,
     `Сумма: ${amount}`,
