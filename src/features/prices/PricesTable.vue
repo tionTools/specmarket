@@ -131,20 +131,21 @@ const allColumns = [
   },
   {
     accessorKey: 'usd',
-    header: 'Вход, $',
+    header: () =>
+      h('span', { class: 'rounded-full bg-emerald-100 px-1 py-0.5 text-emerald-800' }, 'Вход, $'),
     cell: priceCell(
       'usd',
-      'w-[3.75rem] rounded-lg border border-slate-200 px-1.5 py-1',
+      'w-[3.75rem] rounded-lg border border-emerald-200 bg-emerald-50 px-1.5 py-1',
       (item) => item.usd,
     ),
   },
   {
     id: 'costUah',
-    header: 'Вход, ₴',
+    header: () =>
+      h('span', { class: 'rounded-full bg-[#f7e2df] px-1 py-0.5 text-[#8d4d58]' }, 'Вход, ₴'),
     cell: priceCell(
       'costUah',
-      (item) =>
-        `w-[4.5rem] rounded-lg px-1.5 py-1 ${item.usd === null ? 'border-slate-200 bg-white' : 'border-emerald-100 bg-emerald-50 text-emerald-900'}`,
+      'w-[4.5rem] rounded-lg border border-[#edcac6] bg-[#fff5f3] px-1.5 py-1',
       getCostUah,
     ),
   },
@@ -320,7 +321,12 @@ function calculate(item: PriceItem) {
   const [min = 0, shipping = 0, fee = 0, target = 0] = params.value
   function run(v: Draft, rate: number) {
     const pct = v.pct === '' ? source?.pct : Number(String(v.pct).replace(',', '.')),
-      ship = v.ship === '' ? (platform.value === 'prom' ? null : shipping) : Number(String(v.ship).replace(',', '.'))
+      ship =
+        v.ship === ''
+          ? platform.value === 'prom'
+            ? null
+            : shipping
+          : Number(String(v.ship).replace(',', '.'))
     const cost = item.usd === null ? item.costUah : item.usd * rate
     if (
       !valid.value ||
@@ -618,7 +624,11 @@ defineExpose({ focusSearch })
           </th>
           <template v-if="showPricing"
             ><th v-for="(title, i) in profitHeaders" :key="i" class="text-right px-1">
-              {{ title }}
+              <template v-if="i === 0"
+                >Цена <span v-if="platform === 'prom'" class="currency usd">$</span>
+                <span class="currency uah">₴</span></template
+              >
+              <template v-else>{{ title }}</template>
             </th></template
           >
         </tr>
@@ -705,7 +715,7 @@ defineExpose({ focusSearch })
                   <td class="price-pair">
                     <template v-if="platform === 'prom' && r.item.usd !== null">
                       <label
-                        ><span>$</span>
+                        ><span class="currency usd">$</span>
                         <input
                           aria-label="Цена в долларах"
                           type="text"
@@ -718,7 +728,7 @@ defineExpose({ focusSearch })
                       /></label>
                     </template>
                     <label
-                      ><span>₴</span>
+                      ><span class="currency uah">₴</span>
                       <input
                         aria-label="Цена в гривнах"
                         type="text"
@@ -756,7 +766,9 @@ defineExpose({ focusSearch })
                       aria-label="Доставка"
                       :disabled="busy || guest"
                       :value="r.d.ship"
-                      :placeholder="String(platform === 'prom' ? (r.a?.shipping ?? params[1]) : params[1])"
+                      :placeholder="
+                        String(platform === 'prom' ? (r.a?.shipping ?? params[1]) : params[1])
+                      "
                       title="Пустое поле использует доставку по умолчанию. Для отмены доставки введите 0."
                       @input="change(r, { ship: decimal($event) })"
                       @blur="saveExtraOnBlur(r, 'ship')"
@@ -919,6 +931,20 @@ defineExpose({ focusSearch })
   align-items: center;
   gap: 4px;
   white-space: nowrap;
+}
+.currency {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.currency.usd {
+  background: var(--color-emerald-100, #d1fae5);
+  color: var(--color-emerald-800, #065f46);
+}
+.currency.uah {
+  background: #f7e2df;
+  color: #8d4d58;
 }
 .integrated .price-pair label {
   display: inline-flex;
