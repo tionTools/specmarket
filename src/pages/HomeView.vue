@@ -3354,7 +3354,9 @@ async function syncPromOrder(order: Order) {
     return
   }
   showSyncMessage(`Заказ № ${order.id} обновлён из Prom.`)
-  await refreshOrdersAfterMarketplaceSync(data)
+  if (order.remoteId) await refreshRemoteOrders([order.remoteId])
+  if (data.itemsProcessed !== false) await refreshLinkedPriceProductKeys()
+  reapplyRegistryPreview(isPromRegistryDraft.value, promRegistryEntries.value, applyPromRegistryPreview)
   showInlineActionNotice(`sync:${order.id}`, 'Синхронизировано')
 }
 

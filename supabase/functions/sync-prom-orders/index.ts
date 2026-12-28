@@ -1274,11 +1274,13 @@ Deno.serve(async (request) => {
       ),
     ),
   )
+  // Keep the original order digest first for scheduled sync and legacy records.
+  const previousHash = (id: string) => stateByExternalId.get(id)?.source_hash ?? ''
   const candidates = importableOrders.filter(
     (order) =>
       requestedExternalId ||
       fullSync ||
-      stateByExternalId.get(`prom:${text(order.id)}`)?.source_hash !==
+      previousHash('prom:' + text(order.id)).split('|')[0] !==
         hashes.get(`prom:${text(order.id)}`),
   )
   const skippedUnchanged = importableOrders.length - candidates.length
@@ -1324,15 +1326,48 @@ Deno.serve(async (request) => {
   const itemsByOrder = new Map<string, RecordValue[]>()
   for (const item of existingItems ?? [])
     itemsByOrder.set(item.order_id, [...(itemsByOrder.get(item.order_id) ?? []), item])
+  const plans = new Map<string, { signature: string; sameItems: boolean; sameBuyer: boolean; reuse: (RecordValue | undefined)[] }>()
+  for (const order of candidates) {
+    const id = 'prom:' + text(order.id)
+    const existing = existingByExternalId.get(id)
+    const rows = itemsByOrder.get(existing?.id) ?? []
+    const items = sourceItems(order)
+    const [whole, goods, buyer, ...variants] = previousHash(id).split('|')
+    const trusted = !!requestedExternalId && !!existing && stateByExternalId.get(id)?.order_id === existing.id && /^[a-f0-9]{64}$/.test(whole ?? '')
+    const exact = trusted && whole === hashes.get(id)
+    const buyerData = Object.fromEntries(Object.entries(order).filter(([key]) => /client|buyer|customer|email|phone|first_name|last_name/i.test(key)))
+    const [goodsHash, buyerHash, ...keys] = await Promise.all([
+      sourceHash([items, order.cpa_commission ?? null, order.date_created ?? order.created_at ?? null]),
+      sourceHash(buyerData),
+      ...items.map(item => sourceHash(Object.fromEntries(Object.entries(item).filter(([key]) =>
+        !['quantity','amount','price','price_uah','priceUAH','unit_price','base_price','cost','total_price','subtotal','sum','cpa_commission'].includes(key))))),
+    ])
+    const reuse = keys.map((key, i) => trusted && (exact || key === variants[i])
+      ? rows.find(row => Number(row.position) === i && row.product_name && row.marketplace_product_key) : undefined)
+    const sameItems = trusted && (exact || goods === goodsHash) && rows.length === items.length && items.length > 0 &&
+      items.every((item,i) => Number(rows.find(row=>Number(row.position)===i)?.quantity) === (number(pick(item,'quantity','amount')) || 1))
+    const signature = [hashes.get(id), goodsHash, buyerHash, ...keys].join('|')
+    plans.set(id, { signature, sameItems, sameBuyer: trusted && (exact || buyer === buyerHash), reuse })
+    if (exact && sameItems && previousHash(id) === signature && candidates.length === 1) {
+      return Response.json({ok:true, received:1, created:0, updated:0, changedOrderIds:[], itemsProcessed:false}, {headers:corsHeaders})
+    }
+  }
+  const skipCatalog = !!requestedExternalId && [...plans.values()].every(plan => plan.sameItems)
   let priceCostSnapshots: Awaited<ReturnType<typeof loadPlatformPriceCostSnapshots>>
   let productFamilyMappings: Awaited<ReturnType<typeof loadMarketplaceFamilyMappings>>
   let usdRateSchedule: Awaited<ReturnType<typeof loadUsdRateSchedule>>
   try {
+    if (skipCatalog) {
+      priceCostSnapshots = new Map()
+      productFamilyMappings = new Map()
+      usdRateSchedule = []
+    } else {
     ;[priceCostSnapshots, productFamilyMappings, usdRateSchedule] = await Promise.all([
       loadPlatformPriceCostSnapshots(admin, 'Пром'),
       loadMarketplaceFamilyMappings(admin, 'Пром'),
       loadUsdRateSchedule(admin),
     ])
+    }
   } catch (error) {
     return Response.json(
       {
@@ -1345,9 +1380,12 @@ Deno.serve(async (request) => {
   const feedCoverage = requestedExternalId
     ? candidates.flatMap((order) => {
         const existing = existingByExternalId.get(`prom:${text(order.id)}`)
+        const plan = plans.get('prom:' + text(order.id))
+        if (plan?.sameItems) return []
         const previousItems = itemsByOrder.get(existing?.id) ?? []
         return sourceItems(order).map((item, position) => {
           const sourceName = text(item.name) || text(item.product_name) || 'Товар Prom'
+          if (plan?.reuse[position]) return {hasImage:true, hasSize:true}
           const previous = previousItems.find((saved) => Number(saved.position) === position)
           const previousKey = text(previous?.marketplace_product_key)
           const legacyKeys = promLegacyProductKeys(item)
@@ -1380,9 +1418,10 @@ Deno.serve(async (request) => {
     if (!promId) continue
     const externalId = `prom:${promId}`
     const existing = existingByExternalId.get(externalId) ?? null
+    const plan = plans.get(externalId)!
     const existingOrder = asRecord(existing)
     const clientId = text(pick(order, 'client_id', 'clientId')).trim()
-    const shouldResolvePromClient = Boolean(clientId) && (!existing || Boolean(requestedExternalId))
+    const shouldResolvePromClient = Boolean(clientId) && (!existing || (Boolean(requestedExternalId) && (!plan.sameBuyer || !existing.customer || !existing.phone)))
     const promClient = shouldResolvePromClient
       ? await promClientById(clientId, promToken, promClientCache)
       : null
@@ -1700,9 +1739,9 @@ Deno.serve(async (request) => {
     let needsTranslationRetry = false
     // Older CRM orders keep their exact stored product, price, cost and royalty rows.
     // Delivery and order status still synchronize through the order snapshot above.
-    if (items.length && !protectLegacyFinancials) {
+    if (items.length && !protectLegacyFinancials && !plan.sameItems) {
       const familyIdentities = await Promise.all(
-        items.map((item) =>
+        items.map((item, i) => plan.reuse[i] ? {familyKey:'',legacyKeys:[text(plan.reuse[i]?.marketplace_product_key)]} :
           resolvedPromFamilyIdentity(item, promToken, productFamilyMappings, productDetailsCache),
         ),
       )
@@ -1743,7 +1782,8 @@ Deno.serve(async (request) => {
       const itemRows = await Promise.all(
         items.map(async (item, position) => {
           const sourceName = text(item.name) || text(item.product_name) || 'Товар Prom'
-          const [localizedName, apiSize] = await Promise.all([
+          const cached = plan.reuse[position]
+          const [localizedName, apiSize] = cached ? [{name:text(cached.product_name), retry:false},text(cached.size)] as const : await Promise.all([
             resolvedUkrainianProductName(item, sourceName, promToken, productNameCache),
             resolvedProductSize(
               item,
@@ -1791,7 +1831,7 @@ Deno.serve(async (request) => {
           }
           const namePrevious = byName.get(name)
           const positionPrevious = byPosition.get(position)
-          const previous =
+          const previous = cached ??
             currentVariant ??
             (matchesCurrentVariant(namePrevious) ? namePrevious : undefined) ??
             (matchesCurrentVariant(positionPrevious) ? positionPrevious : undefined)
@@ -1832,7 +1872,7 @@ Deno.serve(async (request) => {
             previous?.marketplace_product_key ?? previous?.marketplaceProductKey,
           )
           const resolvedMarketplaceProductKey =
-            canonicalMarketplaceProductKey ||
+            text(cached?.marketplace_product_key) || canonicalMarketplaceProductKey ||
             legacyMarketplaceProductKey ||
             previousMarketplaceProductKey
           const priceCostMatch = findPlatformPriceCostSnapshot(
@@ -1885,7 +1925,7 @@ Deno.serve(async (request) => {
         changedOrderIds.push(orderId)
       } else if (orderChanged) changedOrderIds.push(orderId)
     }
-    const sourceHashValue = hashes.get(externalId)
+    const sourceHashValue = plan.signature
     const syncStateHash = needsTranslationRetry ? `retry:${sourceHashValue ?? ''}` : sourceHashValue
     const { error: stateError } = await admin.from('crm_marketplace_order_sync_state').upsert({
       platform: 'Пром',
@@ -1909,6 +1949,7 @@ Deno.serve(async (request) => {
       skipped,
       skippedUnchanged: skipped,
       deletedSkipped,
+      itemsProcessed: !skipCatalog,
       changedOrderIds: [...new Set(changedOrderIds)],
     },
     { headers: corsHeaders },
