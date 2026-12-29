@@ -3903,6 +3903,14 @@ async function loadRemoteOrders() {
   const { data: session } = await supabase.auth.getSession()
   if (!session.session) return
   user.value = session.session.user
+  const cached = readRemoteOrdersSessionCache(session.session.user.id)
+  const initialRevisions = new Map(localRemoteOrderRevisions)
+  if (cached?.orders.length) {
+    orders.value = cached.orders.slice()
+    remoteOrderVersions.clear()
+    for (const [id, version] of Object.entries(cached.versions)) remoteOrderVersions.set(id, version)
+    sortOrders()
+  }
   if ('requestIdleCallback' in window) window.requestIdleCallback(preloadPriorityRoutes, { timeout: 2000 })
   else setTimeout(preloadPriorityRoutes, 0)
   void loadKytUsdRate()
@@ -3920,34 +3928,6 @@ async function loadRemoteOrders() {
     showSyncError('История курса USD пуста. Добавьте курс в прайсе.')
   await refreshLinkedPriceProductKeys()
 
-  const cached = readRemoteOrdersSessionCache(session.session.user.id)
-  if (cached) {
-    orders.value = cached.orders
-    releaseOrderCache(cached.orders)
-    queueSheetOrders(cached.orders)
-    remoteOrderVersions.clear()
-    for (const [remoteId, version] of Object.entries(cached.versions)) {
-      remoteOrderVersions.set(remoteId, version)
-    }
-    registerRemoteOrders(
-      cached.orders.flatMap((order) =>
-        order.remoteId
-          ? [
-              {
-                remoteId: order.remoteId,
-                orderId: String(order.displayNumber ?? order.id),
-                platform: order.platform,
-              },
-            ]
-          : [],
-      ),
-    )
-    sortOrders()
-    startupCacheReconciliationPending = true
-    startAutomaticOrdersRefresh()
-    return
-  }
-
   const { rows: remoteOrders, error: ordersError } = await fetchAllRemoteOrderRows(supabase)
   if (ordersError || !remoteOrders) {
     console.error('Не удалось загрузить заказы CRM:', ordersError)
@@ -3958,12 +3938,26 @@ async function loadRemoteOrders() {
     console.error('Не удалось загрузить возвраты заказов CRM:', returnsError)
     return
   }
-  if (!remoteOrders.length) {
+  if (user.value?.id !== session.session.user.id) return
+  if (!remoteOrders.length && !cached) {
     await persistOrders()
     persistRemoteOrdersSessionCache()
     return
   }
-  orders.value = mapRemoteOrders(remoteOrders, orderItemReturns)
+  const loaded = mapRemoteOrders(remoteOrders, orderItemReturns)
+  const protectedIds = new Set<string>()
+  if (cached?.orders.length) {
+    const current = new Set(orders.value.map(order => order.remoteId))
+    for (const order of [...cached.orders, ...orders.value]) {
+      const id = order.remoteId
+      if (id && (!current.has(id) || isRemoteOrderLocallyBusy(id) ||
+          remoteOrderLocalRevision(id) !== (initialRevisions.get(id) ?? 0))) protectedIds.add(id)
+    }
+    orders.value = [
+      ...loaded.filter(order => !order.remoteId || !protectedIds.has(order.remoteId)),
+      ...orders.value.filter(order => !order.remoteId || protectedIds.has(order.remoteId)),
+    ]
+  } else orders.value = loaded
   releaseOrderCache(orders.value)
   registerRemoteOrders(
     remoteOrders.map((row) => ({
@@ -3972,9 +3966,15 @@ async function loadRemoteOrders() {
       platform: row.platform as Platform,
     })),
   )
-  queueSheetOrders(orders.value)
+  queueSheetOrders(loaded.filter(order => !protectedIds.has(order.remoteId ?? '')))
   remoteOrderVersions.clear()
-  for (const row of remoteOrders) remoteOrderVersions.set(String(row.id), String(row.updated_at))
+  for (const row of remoteOrders) {
+    if (!protectedIds.has(String(row.id))) remoteOrderVersions.set(String(row.id), String(row.updated_at))
+  }
+  if (cached) {
+    startupCacheReconciliationPending = true
+    startAutomaticOrdersRefresh()
+  }
   sortOrders()
   persistRemoteOrdersSessionCache()
 }

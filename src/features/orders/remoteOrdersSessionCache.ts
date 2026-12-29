@@ -2,6 +2,7 @@ import type { Order, OrderProduct } from './types'
 
 const remoteOrdersSessionCacheKey = 'specmarket-crm-remote-orders-session-v2'
 const legacyRemoteOrdersSessionCacheKey = 'specmarket-crm-remote-orders-session-v1'
+const maxCachedOrders = 10
 const cachedPlatforms = new Set(['Пром', 'Эпицентр', 'Каста', 'Р/С', 'Сайт'])
 
 type RemoteOrdersSessionCache = {
@@ -138,6 +139,7 @@ export function readRemoteOrdersSessionCache(userId: string): RemoteOrdersSessio
     if (
       value.userId !== userId ||
       !Array.isArray(orders) ||
+      orders.length > maxCachedOrders ||
       !orders.every(isCachedRemoteOrder) ||
       !isRecord(versions)
     )
@@ -165,10 +167,12 @@ export function writeRemoteOrdersSessionCache(
   const storage = sessionStorageAvailable()
   if (!storage) return
 
+  const stamp = (order: Order) => order.date.split('.').reverse().join('') + (order.time || '00:00').padStart(5, '0')
   const remoteOrders = orders.filter(
     (order): order is Order & { remoteId: string } =>
       typeof order.remoteId === 'string' && Boolean(order.remoteId.trim()),
-  )
+  ).sort((a, b) => stamp(b).localeCompare(stamp(a)) || (b.orderNumber ?? 0) - (a.orderNumber ?? 0))
+    .slice(0, maxCachedOrders)
   const remoteIds = new Set(remoteOrders.map((order) => order.remoteId))
   const remoteVersions = Object.fromEntries(
     [...versions].filter(([remoteId, version]) => remoteIds.has(remoteId) && Boolean(version)),
@@ -185,6 +189,7 @@ export function writeRemoteOrdersSessionCache(
     )
     storage.removeItem(legacyRemoteOrdersSessionCacheKey)
   } catch {
+    clearRemoteOrdersSessionCache()
     // Cache is optional. A storage quota/privacy error must not block CRM usage.
   }
 }

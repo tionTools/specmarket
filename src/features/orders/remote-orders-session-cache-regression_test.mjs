@@ -541,3 +541,15 @@ assert.equal(
 console.log(
   'Remote orders session cache: shape validation, v1 invalidation, preview safety and queued save snapshots OK',
 )
+
+const batch = Array.from({ length: 15 }, (_, i) => ({
+  ...validOrder, remoteId: 'item-' + i, date: i === 14 ? '01.01.2027' : '31.12.2026',
+  time: i === 14 ? '00:01' : '15:' + String(i).padStart(2, '0'),
+}))
+writeRemoteOrdersSessionCache('user-1', batch, new Map(batch.map(o => [o.remoteId, 'v1'])))
+const latest = readRemoteOrdersSessionCache('user-1')
+assert.deepEqual(latest.orders.map(o => o.remoteId), batch.slice(5).reverse().map(o => o.remoteId))
+assert.equal(Object.keys(latest.versions).length, 10)
+window.sessionStorage.setItem = () => { throw new Error('quota') }
+writeRemoteOrdersSessionCache('user-1', batch, new Map())
+assert.equal(readRemoteOrdersSessionCache('user-1'), null)

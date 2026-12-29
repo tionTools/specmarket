@@ -31,7 +31,7 @@ assert.ok(
 const cacheBranch = homeScript.slice(cacheBranchStart, fullLoadStart)
 
 assert.match(
-  cacheBranch,
+  homeScript.slice(fullLoadStart),
   /startupCacheReconciliationPending = true[\s\S]*startAutomaticOrdersRefresh\(\)/,
   'cache hit must arm startup reconciliation and subscribe Realtime before catch-up',
 )
@@ -41,6 +41,8 @@ assert.doesNotMatch(
   'cache hit must not run a version scan before Realtime subscription',
 )
 
+assert.match(cacheBranch, /orders.value = cached.orders[\s\S]*await supabase/)
+assert.doesNotMatch(cacheBranch, /registerRemoteOrders|queueSheetOrders|startAutomaticOrdersRefresh/)
 const statusSource = extractFunctions(['handleOrdersRealtimeStatus'])
 
 function makeStatusContext({ startupPending }) {

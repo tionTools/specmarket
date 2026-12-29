@@ -111,6 +111,7 @@ function createContext({ requestedIds, orderRowsPromise, busyIds = new Set(), in
     promRegistryEntries: { value: [] },
     applyPromRegistryPreview: () => {},
     reapplyRegistryPreview: () => {},
+    queueSheetOrders: () => {},
     sortOrders: () => {},
     reconcileLabelReminders: () => {},
     persistRemoteOrdersSessionCache: () =>
