@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
     const at = Date.now();
     const rows = [];
     const { data, error } = await db.from("crm_orders").select(
-      "id,order_number,order_label,order_date,order_time,platform,status,delivery,shipping,acquiring,extra_expenses,crm_order_items(position,product_name,size,quantity,price,cost,royalty_amount,royalty_percent),crm_order_item_returns(item_position,returned_quantity)",
+      "id,excel_copied,order_number,order_label,order_date,order_time,platform,status,delivery,shipping,acquiring,extra_expenses,crm_order_items(position,product_name,size,quantity,price,cost,royalty_amount,royalty_percent),crm_order_item_returns(item_position,returned_quantity)",
     ).in("id", ids);
     if (error || !data) throw Error();
     const missing = ids.filter((id: string) => !data.some((o) => o.id === id));
@@ -162,8 +162,22 @@ Deno.serve(async (req) => {
     });
     if (!resp.ok) throw Error();
     const ack = await resp.json();
+    if (ack.ok !== true || ack.at !== at || ack.paused) {
+      return reply({ ok: false, paused: !!ack.paused });
+    }
+    // Only rows included in the acknowledged write, never skipped IDs or removals.
+    const copiedIds = rows.map((row) => row.id);
+    const unmarked = data.filter((o) => !o.excel_copied && copiedIds.includes(o.id));
+    if (unmarked.length) {
+      const marked = await db.rpc("set_crm_orders_excel_copied", {
+        p_order_ids: unmarked.map((o) => o.id),
+        p_copied: true,
+      });
+      if (marked.error || marked.data !== unmarked.length) throw Error();
+    }
     return reply({
-      ok: ack.ok === true && ack.at === at,
+      ok: true,
+      copiedIds,
       warning: !!ack.warning,
       paused: !!ack.paused,
     });

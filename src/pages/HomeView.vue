@@ -2773,8 +2773,15 @@ function isOrderFullyReturned(order: Order) {
 
 const sheetSync = sheetQueue(async (ids, deleted) => {
   if (!supabase || !user.value || isGuest.value) return { ok: false, paused: true }
+  const owner = user.value.id
   const { data, error } = await supabase.functions.invoke('crm-sheet-export', { body: { ids, deleted } })
   if (error) throw error
+  if (user.value?.id === owner && data?.ok && Array.isArray(data.copiedIds)) {
+    const copied = new Set<string>(data.copiedIds)
+    for (const order of orders.value) {
+      if (order.remoteId && copied.has(order.remoteId)) order.excelCopied = true
+    }
+  }
   return data
 }, showSyncError)
 
