@@ -570,6 +570,12 @@ function readStoredUnopenedOrders() {
 let hasRemoteOrderBaseline = window.localStorage.getItem(knownRemoteOrderIdsStorageKey) !== null
 let knownRemoteOrderIds = new Set(readStoredStringArray(knownRemoteOrderIdsStorageKey))
 const unopenedNewOrders = ref<UnopenedNewOrder[]>(readStoredUnopenedOrders())
+function copyButtonColors(isCopied: boolean) {
+  return isCopied
+    ? 'border-slate-300 bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-600'
+    : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-900'
+}
+
 function isSpreadsheetOrderCopied(order: Order) {
   return order.excelCopied === true
 }
@@ -7144,9 +7150,7 @@ function orderDateTime(order: Order) {
                 >
                   <button
                     class="rounded-lg border px-3 py-1.5 text-sm font-semibold"
-                    :class="copiedOneC.has(oneCKey(order))
-                      ? 'border-slate-300 bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-600'
-                      : 'border-lime-400 bg-lime-200 text-lime-950 hover:bg-lime-300'"
+                    :class="copyButtonColors(copiedOneC.has(oneCKey(order)))"
                     type="button"
                     title="Скопировать строку для 1С"
                     aria-label="Скопировать строку для 1С"
@@ -7163,11 +7167,7 @@ function orderDateTime(order: Order) {
                 <span v-if="!isGuest" class="relative inline-flex items-center">
                   <button
                     class="rounded-lg border px-3 py-1.5 text-sm font-semibold"
-                    :class="
-                      isSpreadsheetOrderCopied(order)
-                        ? 'border-slate-300 bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-600'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-900'
-                    "
+                    :class="copyButtonColors(isSpreadsheetOrderCopied(order))"
                     type="button"
                     title="Скопировать строку для Excel"
                     aria-label="Скопировать строку для Excel"
