@@ -5346,14 +5346,31 @@ async function copyHistoricalTtn(delivery: Delivery, ttn: string, noticeKey: str
   } catch {}
 }
 
-async function copyOneCTemplate(delivery: Delivery, orderId: Order['id']) {
-  if (!isClipboardSupported.value) return
-  const text = oneCClipboardText(delivery)
-  if (!text) return
+const oneCStorageKey = computed(() => 'specmarket-crm-1c:' + (user.value?.id ?? ''))
+const copiedOneC = ref(new Set<string>())
+watch(oneCStorageKey, key => {
+  copiedOneC.value = new Set(readStoredStringArray(key))
+}, { immediate: true })
 
+function oneCKey(order: Order) {
+  return JSON.stringify([order.remoteId ?? order.id, carrierIcon(order.delivery.carrier), labelTtnKey(order.delivery.ttn)])
+}
+
+async function copyOneCTemplate(order: Order) {
+  if (!isClipboardSupported.value) return
+  const text = oneCClipboardText(order.delivery)
+  if (!text) return
+  const key = oneCKey(order)
+  const owner = oneCStorageKey.value
   try {
     await copy(text)
-    if (copied.value) showInlineActionNotice(`copy-1c:${orderId}`, 'Скопировано')
+    if (!copied.value || owner !== oneCStorageKey.value) return
+    copiedOneC.value.delete(key)
+    copiedOneC.value.add(key)
+    const recent = [...copiedOneC.value].slice(-1000)
+    copiedOneC.value = new Set(recent)
+    savePreference(owner, JSON.stringify(recent))
+    showInlineActionNotice(`copy-1c:${order.id}`, 'Скопировано')
   } catch {}
 }
 
@@ -7126,11 +7143,14 @@ function orderDateTime(order: Order) {
                   class="relative inline-flex items-center"
                 >
                   <button
-                    class="rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-200 hover:text-slate-900"
+                    class="rounded-lg border px-3 py-1.5 text-sm font-semibold"
+                    :class="copiedOneC.has(oneCKey(order))
+                      ? 'border-slate-300 bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-600'
+                      : 'border-lime-400 bg-lime-200 text-lime-950 hover:bg-lime-300'"
                     type="button"
                     title="Скопировать строку для 1С"
                     aria-label="Скопировать строку для 1С"
-                    @click="copyOneCTemplate(order.delivery, order.id)"
+                    @click="copyOneCTemplate(order)"
                   >
                     1С
                   </button>
